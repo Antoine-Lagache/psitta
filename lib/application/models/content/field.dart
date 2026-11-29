@@ -3,6 +3,7 @@ import 'package:psitta/application/models/content/field_value.dart';
 
 /// Binds a reusable field definition to one ordered content value.
 class Field {
+  /// Legacy field row ID; bank content fields have no independent ID.
   final int? id;
   final FieldDefinition definition;
   final FieldValue value;

@@ -48,7 +48,8 @@ class SentenceMapper {
       throw ArgumentError('Sentence group definition does not match');
     }
     for (var i = 0; i < ids.length; i++) {
-      if (sentences[i].editorialId != BankReferenceMapper.sentence(state, ids[i] as int)) {
+      if (sentences[i].editorialId !=
+          BankReferenceMapper.sentence(state, ids[i] as int)) {
         throw ArgumentError('Sentence group members do not match');
       }
     }

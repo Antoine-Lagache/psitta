@@ -3,6 +3,7 @@ import 'package:psitta/domain/exercise/exercise.dart';
 
 /// Immutable record of one submitted answer and its pre-answer exercise status.
 class ExerciseHistoryEntry {
+  /// Null until the answer event has been inserted into the local database.
   final ExerciseHistoryId? id;
   final ExerciseProgressId exerciseId;
 
@@ -12,8 +13,10 @@ class ExerciseHistoryEntry {
   /// Exercise status at the time the answer was submitted.
   final ExerciseStatus status;
 
-  /// Identifies the answered sentence for sentence exercises.
+  /// Legacy sentence row ID; removed when history uses editorial references only.
   final int? sentenceInstanceId;
+
+  /// Exact sentence presented; null for non-sentence exercises or legacy history.
   final SentenceId? sentenceId;
 
   ExerciseHistoryEntry({

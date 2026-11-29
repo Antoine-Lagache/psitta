@@ -6,6 +6,7 @@ export 'package:psitta/domain/exercise/exercise_status.dart';
 
 /// Mutable aggregate owned by [Session] and persisted as the session result.
 class SessionResult {
+  /// Null until the new session is persisted.
   SessionResultId? id;
 
   SessionType sessionType;

@@ -15,8 +15,11 @@ export 'package:psitta/domain/srs/srs_state.dart';
 
 /// Base runtime model that coordinates intra-session status and SRS state.
 abstract class Exercise {
+  /// Stable local identity of the learner's progression.
   final ExerciseProgressId id;
-  // Nullable only while the legacy repositories are still in use.
+
+  /// Exact editorial definition; corrections can change this without losing progress.
+  /// Nullable only while legacy repositories are still in use.
   final ExerciseId? editorialId;
   ExerciseStatus status;
 
