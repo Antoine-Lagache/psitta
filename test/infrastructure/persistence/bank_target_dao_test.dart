@@ -214,16 +214,16 @@ void main() {
         startDate: start.toIso8601String(),
         endDate: end.toIso8601String(),
       );
-      expect(entries.map((entry) => entry.answeredAt), [DateTime.utc(2026, 1, 3), start]);
+      expect(entries.map((entry) => entry.answeredAt.toUtc()), [
+        DateTime.utc(2026, 1, 3),
+        start,
+      ]);
       expect(entries.every((entry) => entry.sentenceId == null), isTrue);
     });
   });
 
   test('history rejects either half of a missing sentence reference', () async {
-    for (final pair in [
-      ('root', null),
-      (null, 1),
-    ]) {
+    for (final pair in [('root', null), (null, 1)]) {
       final rows = await db.database.execute(
         '''
         INSERT INTO exercise_history (
