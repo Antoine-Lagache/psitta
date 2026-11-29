@@ -45,9 +45,8 @@ supprimées du SQL.
 | `id INTEGER PRIMARY KEY` | Identifiant local de la banque installée |
 | `head_commit_uid TEXT NOT NULL` | Commit qui définit l'état courant |
 
-`head_commit_uid` référence `bank_commit(uid)`. Les langues et la description
-ne sont pas des colonnes de cette table : elles sont des changements du commit
-racine.
+`head_commit_uid` référence `bank_commit(uid)`. Les métadonnées ne sont pas des colonnes de cette table : elles sont portées
+par le changement initial `add learning bank`.
 
 ### `bank_commit`
 
@@ -82,8 +81,7 @@ applicatif.
 Le type d'entité est implicite dans `change_type`, donc il n'est pas répété dans
 le JSON. La liste des valeurs de `change_type` retenue pour la 0.3 est :
 
-- `add bank languages`
-- `add bank description`
+- `add learning bank`
 - `add exercise`
 - `add sentence group`
 - `add sentence`
@@ -93,8 +91,12 @@ le JSON. La liste des valeurs de `change_type` retenue pour la 0.3 est :
 - `add setting`
 - `update setting`
 
-Les changements de langues n'existent qu'à la racine et ne sont pas modifiables
-dans les descendants. Les modifications de paramètres sont des changements
+Le premier changement du commit racine est exactement un `add learning bank`.
+Son payload contient `source_language`, `target_language`, `name` (chaînes non
+vides) et éventuellement `description` (chaîne). Il est unique dans la lignée
+et non modifiable en 0.3. Les autres changements peuvent suivre dans le même
+commit. Le format 1 est le seul format accepté en 0.3 ; chaque changement
+hérite du `format_version` de son commit. Les modifications de paramètres sont des changements
 distincts par clé. La réinitialisation des paramètres du brouillon supprime les
 changements correspondants de ce brouillon ; il n'y a pas de `remove setting`
 en 0.3.

@@ -34,7 +34,8 @@ final class LegacyBankContentMapper {
     required CommitUid commitUid,
     required String sourceLanguage,
     required String targetLanguage,
-    required String description,
+    required String name,
+    String? description,
     required Map<String, Object> defaultSettings,
   }) async {
     if (sourceLanguage.trim().isEmpty || targetLanguage.trim().isEmpty) {
@@ -42,12 +43,13 @@ final class LegacyBankContentMapper {
     }
     final metadata = [
       LegacyBankContentChange(
-        changeType: 'add bank languages',
-        payload: {'source_language': sourceLanguage, 'target_language': targetLanguage},
-      ),
-      LegacyBankContentChange(
-        changeType: 'add bank description',
-        payload: {'description': description},
+        changeType: 'add learning bank',
+        payload: {
+          'source_language': sourceLanguage,
+          'target_language': targetLanguage,
+          'name': name,
+          if (description != null) 'description': description,
+        },
       ),
       for (final key in defaultSettings.keys.toList()..sort())
         LegacyBankContentChange(

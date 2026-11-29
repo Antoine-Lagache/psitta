@@ -38,10 +38,6 @@ final class SettingIdentity extends BankEntityIdentity<(String, String)> {
   const SettingIdentity(super.value);
 }
 
-final class BankLanguagesIdentity extends BankEntityIdentity<Null> {
-  const BankLanguagesIdentity() : super(null);
-}
-
-final class BankDescriptionIdentity extends BankEntityIdentity<Null> {
-  const BankDescriptionIdentity() : super(null);
+final class LearningBankIdentity extends BankEntityIdentity<Null> {
+  const LearningBankIdentity() : super(null);
 }

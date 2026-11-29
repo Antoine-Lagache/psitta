@@ -65,6 +65,9 @@ final class BankChangeDao {
     final commit = await BankCommitDao().getById(transaction, ref.commitUid);
     if (commit == null) throw StateError('Missing bank commit: ${ref.commitUid}');
     commit.ensureCanBeEdited();
+    final remaining = (await getByCommit(transaction, ref.commitUid))
+        .where((change) => change.ref != ref);
+    await _validateSnapshot(transaction, commit, remaining);
     await transaction.execute(
       'DELETE FROM bank_change WHERE commit_uid = ? AND change_id = ?',
       [ref.commitUid.value, ref.changeId],

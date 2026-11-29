@@ -16,6 +16,13 @@ void main() {
   final root = CommitUid('root');
   final child = CommitUid('child');
 
+  BankChange metadata() => BankChange(
+    ref: BankChangeRef(commitUid: root, changeId: 0),
+    previousChangeRef: null,
+    changeType: 'add learning bank',
+    payload: const {'source_language': 'en', 'target_language': 'ja', 'name': 'Test'},
+  );
+
   BankChange setting(CommitUid uid, int id, {BankChangeRef? previous}) => BankChange(
     ref: BankChangeRef(commitUid: uid, changeId: id),
     previousChangeRef: previous,
@@ -29,13 +36,13 @@ void main() {
   tearDown(() => db.dispose());
 
   test('commit ancestry, change references and local bank head round trip', () async {
-    final original = setting(root, 0);
+    final original = setting(root, 1);
     final updated = setting(child, 1, previous: original.ref);
     final bankId = await db.database.writeTransaction((tx) async {
       await changes.insertCommit(
         tx,
         commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
-        changes: [original],
+        changes: [metadata(), original],
       );
       await changes.insertCommit(
         tx,
@@ -54,7 +61,7 @@ void main() {
       final loaded = await changes.getById(tx, updated.ref);
       expect(loaded?.previousChangeRef, original.ref);
       expect(loaded?.payload, updated.payload);
-      expect((await changes.getByCommit(tx, root)).single.ref, original.ref);
+      expect((await changes.getByCommit(tx, root)).last.ref, original.ref);
       expect(await commits.getById(tx, CommitUid('missing')), isNull);
       expect(
         await changes.getById(tx, BankChangeRef(commitUid: root, changeId: 99)),
@@ -75,21 +82,21 @@ void main() {
   test('draft changes reject duplicate identities and frozen edits', () async {
     await db.database.writeTransaction((tx) async {
       await commits.insert(tx, BankCommit(uid: root, parentUid: null, isFrozen: false));
-      await changes.insertAll(tx, root, [setting(root, 0)]);
+      await changes.insertAll(tx, root, [metadata(), setting(root, 1)]);
     });
     await expectLater(
       db.database.writeTransaction(
-        (tx) => changes.insertAll(tx, root, [setting(root, 1)]),
+        (tx) => changes.insertAll(tx, root, [setting(root, 2)]),
       ),
       throwsArgumentError,
     );
     await db.database.writeTransaction((tx) async {
-      await changes.delete(tx, setting(root, 0).ref);
+      await changes.delete(tx, setting(root, 1).ref);
       await changes.insertAll(tx, root, [setting(root, 1)]);
       await commits.freeze(tx, root);
     });
     await expectLater(
-      db.database.writeTransaction((tx) => changes.delete(tx, setting(root, 1).ref)),
+      db.database.writeTransaction((tx) => changes.delete(tx, setting(root, 2).ref)),
       throwsStateError,
     );
     await expectLater(
@@ -98,17 +105,17 @@ void main() {
       ),
       throwsStateError,
     );
-    expect(await db.countRows('bank_change'), 1);
+    expect(await db.countRows('bank_change'), 2);
   });
 
   test('insert rejects invalid ancestry transitions before writing changes', () async {
-    final original = setting(root, 0);
+    final original = setting(root, 1);
     final next = BankCommit(uid: child, parentUid: root, isFrozen: false);
     await db.database.writeTransaction((tx) async {
       await changes.insertCommit(
         tx,
         commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
-        changes: [original],
+        changes: [metadata(), original],
       );
     });
     await expectLater(
@@ -127,10 +134,10 @@ void main() {
       ),
       throwsArgumentError,
     );
-    expect(await db.countRows('bank_change'), 1);
+    expect(await db.countRows('bank_change'), 2);
     await db.database.writeTransaction(
       (tx) => changes.insertAll(tx, child, [setting(child, 0, previous: original.ref)]),
     );
-    expect(await db.countRows('bank_change'), 2);
+    expect(await db.countRows('bank_change'), 3);
   });
 }

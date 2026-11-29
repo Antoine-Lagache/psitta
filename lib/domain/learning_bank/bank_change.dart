@@ -28,11 +28,19 @@ final class BankChange {
       throw ArgumentError.value(changeType, 'changeType', 'Must not be empty');
     }
     getEntityIdentity();
+    if (changeType == 'add learning bank') {
+      _requiredId('source_language');
+      _requiredId('target_language');
+      _requiredId('name');
+      final description = this.payload['description'];
+      if (description != null && description is! String) {
+        throw ArgumentError('Bank description must be a string');
+      }
+    }
   }
 
   BankEntityIdentity<Object?> getEntityIdentity() => switch (changeType) {
-    'add bank languages' => const BankLanguagesIdentity(),
-    'add bank description' => const BankDescriptionIdentity(),
+    'add learning bank' => const LearningBankIdentity(),
     'add exercise' => ExerciseIdentity(_requiredInteger('exercise_id')),
     'add sentence group' => SentenceGroupIdentity(_requiredInteger('sentence_group_id')),
     'add sentence' => SentenceIdentity(_requiredInteger('sentence_id')),

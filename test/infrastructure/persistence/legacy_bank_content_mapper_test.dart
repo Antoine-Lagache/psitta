@@ -50,7 +50,8 @@ void main() {
           commitUid: uid,
           sourceLanguage: 'en',
           targetLanguage: 'ja',
-          description: 'Japanese',
+          name: 'Japanese',
+        description: 'Japanese',
           defaultSettings: settings,
         );
         expect(root.commit.uid, uid);
@@ -72,7 +73,7 @@ void main() {
     await db.database.execute("INSERT INTO app_setting VALUES ('theme', 'dark')");
     await db.database.execute("UPDATE media SET path = '/another/location/audio.ogg'");
     expect(await convert({'a': 4, 'b': true}), first);
-    expect(first, hasLength(13));
+    expect(first, hasLength(12));
   });
 
   test('root and changes can be persisted together', () async {
@@ -82,7 +83,8 @@ void main() {
         commitUid: uid,
         sourceLanguage: 'en',
         targetLanguage: 'ja',
-        description: 'Japanese',
+        name: 'Japanese',
+          description: 'Japanese',
         defaultSettings: {'limit': 4},
       );
       await BankChangeDao().insertCommit(tx, commit: root.commit, changes: root.changes);
@@ -92,7 +94,7 @@ void main() {
       );
     });
     expect(await db.countRows('bank_commit'), 1);
-    expect(await db.countRows('bank_change'), 12);
+    expect(await db.countRows('bank_change'), 11);
     expect(await db.database.getAll('PRAGMA foreign_key_check'), isEmpty);
   });
 

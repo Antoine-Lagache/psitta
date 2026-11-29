@@ -21,6 +21,7 @@ final class BundledBankBuilder {
           commitUid: uid,
           sourceLanguage: 'en',
           targetLanguage: 'ja',
+          name: 'Japanese',
           description: 'Japanese vocabulary, sentences and kana.',
           defaultSettings: const {
             'sessions.characters.enabled': true,

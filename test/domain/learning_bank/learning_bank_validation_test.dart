@@ -181,13 +181,12 @@ void main() {
         const SentenceGroupIdentity(1),
         const MediaIdentity('1'),
         const SettingIdentity(('default', '1')),
-        const BankLanguagesIdentity(),
-        const BankDescriptionIdentity(),
+        const LearningBankIdentity(),
       };
-      expect(identities, hasLength(8));
+      expect(identities, hasLength(7));
       expect(identities.add(const ExerciseIdentity(1)), isFalse);
       expect(identities.add(const ExerciseIdentity(2)), isTrue);
-      expect(identities.add(const BankLanguagesIdentity()), isFalse);
+      expect(identities.add(const LearningBankIdentity()), isFalse);
       expect(identities.add(const SettingIdentity(('custom', '1'))), isTrue);
       expect(const ExerciseIdentity(1).hashCode, const ExerciseIdentity(1).hashCode);
     });

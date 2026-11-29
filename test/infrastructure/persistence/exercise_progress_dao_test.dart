@@ -15,7 +15,7 @@ void main() {
   late LearningBankId bankId;
   late LearningBankId otherBankId;
   final uid = CommitUid('root');
-  final exercise = ExerciseId((uid, 0));
+  final exercise = ExerciseId((uid, 1));
   final progress = ExerciseProgressDao();
   final sentences = SentenceInstanceProgressDao();
 
@@ -28,6 +28,12 @@ void main() {
         changes: [
           BankChange(
             ref: BankChangeRef(commitUid: uid, changeId: 0),
+            previousChangeRef: null,
+            changeType: 'add learning bank',
+            payload: const {'source_language': 'en', 'target_language': 'ja', 'name': 'Test'},
+          ),
+          BankChange(
+            ref: BankChangeRef(commitUid: uid, changeId: 1),
             previousChangeRef: null,
             changeType: 'add exercise',
             payload: const {'exercise_id': 1},

@@ -26,6 +26,9 @@ final class BankState {
       if (commit.parentUid != parent || !seen.add(commit.uid)) {
         throw ArgumentError('Commits must form a linear root-to-head ancestry');
       }
+      if (commit.formatVersion != 1) {
+        throw ArgumentError('Unsupported bank format: ${commit.formatVersion}');
+      }
       final changes = await loadChanges(commit.uid);
       commit.validateChanges(changes);
       var previousId = -1;
@@ -38,10 +41,16 @@ final class BankState {
         final current = active[identity];
         if (change.changeType.startsWith('add ')) {
           if (current != null || change.previousChangeRef != null) {
-            throw ArgumentError('Addition requires an absent entity and no previous change');
+            throw ArgumentError(
+              'Addition requires an absent entity and no previous change',
+            );
           }
-          if (identity is BankLanguagesIdentity && commit.parentUid != null) {
-            throw ArgumentError('Bank languages can only be added in the root commit');
+          if (identity is LearningBankIdentity) {
+            if (parent != null || active.isNotEmpty) {
+              throw ArgumentError('Bank metadata must be the first root change');
+            }
+          } else if (!active.containsKey(const LearningBankIdentity())) {
+            throw ArgumentError('Bank metadata must precede all other changes');
           }
           active[identity] = change.ref;
         } else {
@@ -54,6 +63,9 @@ final class BankState {
             active[identity] = change.ref;
           }
         }
+      }
+      if (!active.containsKey(const LearningBankIdentity())) {
+        throw ArgumentError('The root commit must define bank metadata');
       }
       parent = commit.uid;
     }

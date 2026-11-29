@@ -27,11 +27,16 @@ void main() {
   );
 
   test('snapshot keeps inherited, replaced and re-added references only', () async {
-    final word = change(root, 0, 'add exercise', {'exercise_id': 1});
-    final content = change(root, 1, 'add content', {'content_id': 1});
-    final media = change(root, 2, 'add media', {'sha256': 'a'});
-    final removed = change(root, 3, 'add media', {'sha256': 'b'});
-    final setting = change(root, 4, 'add setting', {'profile': 'p', 'key': 'k'});
+    final metadata = change(root, 0, 'add learning bank', {
+      'source_language': 'en',
+      'target_language': 'ja',
+      'name': 'Test',
+    });
+    final word = change(root, 1, 'add exercise', {'exercise_id': 1});
+    final content = change(root, 2, 'add content', {'content_id': 1});
+    final media = change(root, 3, 'add media', {'sha256': 'a'});
+    final removed = change(root, 4, 'add media', {'sha256': 'b'});
+    final setting = change(root, 5, 'add setting', {'profile': 'p', 'key': 'k'});
     final replacement = change(head, 3, 'update setting', {
       'profile': 'p',
       'key': 'k',
@@ -41,7 +46,7 @@ void main() {
     final state = await BankState.build(commits, (uid) async {
       loaded.add(uid);
       return uid == root
-          ? [word, content, media, removed, setting]
+          ? [metadata, word, content, media, removed, setting]
           : [
               change(head, 0, 'remove media', {'sha256': 'a'}, previous: media.ref),
               change(head, 1, 'remove media', {'sha256': 'b'}, previous: removed.ref),
@@ -53,6 +58,7 @@ void main() {
     expect(state.headCommitUid, head);
     expect(state.commits, commits);
     expect(state.activeEntities, {
+      const LearningBankIdentity(): metadata.ref,
       const ExerciseIdentity(1): word.ref,
       const ContentIdentity(1): content.ref,
       const MediaIdentity('a'): readded.ref,
