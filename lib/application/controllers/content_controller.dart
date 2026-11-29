@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/application/models/content/content.dart';
 import 'package:psitta/application/models/content/media.dart';
 import 'package:psitta/infrastructure/persistence/repositories/content_repository.dart';
@@ -14,7 +15,7 @@ class ContentController {
   }) : _contentRepository = contentRepository,
        _mediaRepository = mediaRepository;
 
-  Future<Content?> getContentById(int id) => _contentRepository.getById(id);
+  Future<Content?> getContentById(ContentId id) => _contentRepository.getById(id);
 
   Future<Media?> getMediaBySHA256(String sha256) => _mediaRepository.getBySHA256(sha256);
 }

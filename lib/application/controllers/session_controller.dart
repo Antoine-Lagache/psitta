@@ -1,4 +1,4 @@
-import 'package:psitta/domain/identity/entity_id.dart';
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'dart:math';
 
 import 'package:psitta/application/controllers/content_controller.dart';
@@ -44,6 +44,7 @@ class SessionController {
 
   bool _operationInProgress = false;
 
+  final LearningBankRepository _learningBankRepository;
   final SessionRepository _sessionRepository;
   final ExerciseRepository _exerciseRepository;
   final DailyStreakController? _dailyStreakController;
@@ -55,6 +56,7 @@ class SessionController {
   SRSConfig get config => _config;
 
   SessionController({
+    required LearningBankRepository learningBankRepository,
     required SessionRepository sessionRepository,
     required ExerciseRepository exerciseRepository,
     required ContentController contentController,
@@ -62,7 +64,8 @@ class SessionController {
     SRSConfig? config,
     DateTime Function()? now,
     Duration Function()? elapsedNow,
-  }) : _sessionRepository = sessionRepository,
+  }) : _learningBankRepository = learningBankRepository,
+       _sessionRepository = sessionRepository,
        _exerciseRepository = exerciseRepository,
        _dailyStreakController = dailyStreakController,
        _contentController = contentController,
@@ -100,14 +103,17 @@ class SessionController {
         return StartSessionResult.activeSessionAlreadyExists;
       }
 
+      final bank = await _learningBankRepository.requireSingleBank();
       final exerciseType = _exerciseTypeFor(sessionType);
 
       final dueExercises = await _exerciseRepository.getDueExercises(
+        bank.id,
         _now(),
         config.reviewCount,
         exerciseType,
       );
       final newExercises = await _exerciseRepository.getNewExercises(
+        bank.id,
         _newExerciseLimit(sessionType),
         exerciseType,
       );
@@ -121,11 +127,13 @@ class SessionController {
         exercises: exercises,
         sessionType: sessionType,
         config: config,
+        bankId: bank.id,
+        commitUid: bank.headCommitUid,
       );
       session.beginSession(_now());
 
       final id = await _sessionRepository.save(session);
-      session.intermediateResult.id = SessionResultId(id);
+      session.intermediateResult.id = id;
       _startTimingSegment();
       _activeSession = session;
 
@@ -182,7 +190,7 @@ class SessionController {
     }
 
     final counts = await _sessionRepository.countActiveSessionExercisesByStatus(
-      sessionResultId.value,
+      sessionResultId,
     );
     var reviewExerciseCount = 0;
 
@@ -207,16 +215,18 @@ class SessionController {
   }
 
   Future<SessionOverview> _buildNewSessionOverview(SessionType sessionType) async {
+    final bank = await _learningBankRepository.requireSingleBank();
     final exerciseType = _exerciseTypeFor(sessionType);
 
     // Never cache a wall-clock value across an unrelated await: read it
     // immediately before the operation whose temporal boundary it defines.
     final now = _now();
     final reviewExerciseCount = await _exerciseRepository.countDueExercises(
+      bank.id,
       now,
       exerciseType,
     );
-    final newExerciseCount = await _exerciseRepository.countNewExercises(exerciseType);
+    final newExerciseCount = await _exerciseRepository.countNewExercises(bank.id, exerciseType);
 
     return SessionOverview(
       sessionType: sessionType,
@@ -356,7 +366,7 @@ class SessionController {
       if (sessionId == null) {
         throw StateError('An active persisted session must have an id');
       }
-      await _sessionRepository.deleteSessionResult(sessionId.value);
+      await _sessionRepository.deleteSessionResult(sessionId);
       return true;
     });
   }

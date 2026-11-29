@@ -85,26 +85,14 @@ class ContentRenderer {
   }
 
   void _sortFields(List<Field> fields) {
-    fields.sort((a, b) {
-      final orderComparison = a.displayOrder.compareTo(b.displayOrder);
-
-      if (orderComparison != 0) {
-        return orderComparison;
-      }
-
-      if (a.id == null && b.id == null) {
-        return 0;
-      }
-
-      if (a.id == null) {
-        return -1;
-      }
-
-      if (b.id == null) {
-        return 1;
-      }
-
-      return a.id!.compareTo(b.id!);
+    // Equal display orders preserve the authored payload order.
+    final indexed = fields.indexed.toList();
+    indexed.sort((a, b) {
+      final order = a.$2.displayOrder.compareTo(b.$2.displayOrder);
+      return order != 0 ? order : a.$1.compareTo(b.$1);
     });
+    for (var i = 0; i < fields.length; i++) {
+      fields[i] = indexed[i].$2;
+    }
   }
 }

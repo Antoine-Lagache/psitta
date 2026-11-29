@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/application/models/statistics/exercise_statistics.dart';
 import 'package:psitta/application/models/statistics/session_statistics.dart';
 import 'package:psitta/application/models/statistics/exercise_progress_counts.dart';
@@ -14,23 +15,27 @@ import 'package:psitta/infrastructure/persistence/repositories/exercise_reposito
 
 /// Builds application statistics from persisted sessions and answer history.
 class StatisticController {
+  final LearningBankRepository _learningBankRepository;
   final SessionRepository _sessionRepository;
   final ExerciseHistoryRepository _exerciseHistoryRepository;
   final ExerciseRepository? _exerciseRepository;
   final DailyStreakController? _dailyStreakController;
 
   StatisticController({
+    required LearningBankRepository learningBankRepository,
     required SessionRepository sessionRepository,
     required ExerciseHistoryRepository exerciseHistoryRepository,
     ExerciseRepository? exerciseRepository,
     DailyStreakController? dailyStreakController,
-  }) : _sessionRepository = sessionRepository,
+  }) : _learningBankRepository = learningBankRepository,
+       _sessionRepository = sessionRepository,
        _exerciseHistoryRepository = exerciseHistoryRepository,
        _exerciseRepository = exerciseRepository,
        _dailyStreakController = dailyStreakController;
 
   Future<ExerciseProgressCounts> getExerciseProgressCounts() async {
-    final byType = await _exerciseRepository?.countProgressByType() ?? const {};
+    final bank = await _learningBankRepository.requireSingleBank();
+    final byType = await _exerciseRepository?.countProgressByType(bank.id) ?? const {};
     var notStarted = 0;
     var started = 0;
     var mastered = 0;

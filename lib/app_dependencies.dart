@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/application/controllers/content_controller.dart';
 import 'package:psitta/application/controllers/daily_streak_controller.dart';
 import 'package:psitta/application/controllers/progress_controller.dart';
@@ -37,6 +38,7 @@ class AppDependencies {
     final connection = _database.database;
     final contentRepository = ContentRepository(connection);
     final exerciseRepository = ExerciseRepository(connection);
+    final learningBankRepository = LearningBankRepository(connection);
     final sessionRepository = SessionRepository(
       connection,
       exerciseRepository: exerciseRepository,
@@ -54,12 +56,14 @@ class AppDependencies {
       mediaRepository: MediaRepository(connection),
     );
     sessionController = SessionController(
+      learningBankRepository: learningBankRepository,
       sessionRepository: sessionRepository,
       exerciseRepository: exerciseRepository,
       contentController: contentController,
       dailyStreakController: dailyStreakController,
     );
     statisticController = StatisticController(
+      learningBankRepository: learningBankRepository,
       sessionRepository: sessionRepository,
       exerciseHistoryRepository: ExerciseHistoryRepository(connection),
       exerciseRepository: exerciseRepository,

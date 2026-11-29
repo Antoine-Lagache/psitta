@@ -1,3 +1,4 @@
+import 'package:psitta/domain/learning_bank/learning_bank.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_state.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
@@ -13,6 +14,17 @@ final class LearningBankRepository {
   final _banks = LearningBankDao();
 
   LearningBankRepository(this.database);
+
+  /// v0.3 supports exactly one installed bank. Never assume its local row ID.
+  Future<LearningBank> requireSingleBank() {
+    return database.readTransaction((tx) async {
+      final banks = await _banks.getAll(tx);
+      if (banks.length != 1) {
+        throw StateError('Expected exactly one installed learning bank');
+      }
+      return banks.single;
+    });
+  }
 
   Future<BankState?> getState(LearningBankId id) {
     return database.readTransaction((tx) async {
