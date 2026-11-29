@@ -32,32 +32,10 @@ class WordExerciseMapper {
     final contentId = payload['content_id'] as int;
     return WordExercise(
       id: progressId,
-      editorialId: id,
+      exerciseId: id,
       status: status,
       srsState: srsState,
-      contentId: contentId,
-      editorialContentId: BankReferenceMapper.content(state, contentId),
-    );
-  }
-
-  static WordExercise wordToDomain(WordExercisePersistence persistence, bool hasHistory) {
-    return WordExercise(
-      id: ExerciseProgressId(persistence.id!),
-      status: hasHistory ? ExerciseStatus.toReview : ExerciseStatus.newExercise,
-      srsState: SRSStateMapper.toDomainSrsState(
-        persistence.srsState,
-        exerciseId: persistence.id!,
-      ),
-
-      contentId: persistence.contentId,
-    );
-  }
-
-  static WordExercisePersistence wordToPersistence(WordExercise domain) {
-    return WordExercisePersistence(
-      id: domain.id.value,
-      srsState: SRSStateMapper.toPersistenceSrsState(domain.srsState),
-      contentId: domain.contentId,
+      contentId: BankReferenceMapper.content(state, contentId),
     );
   }
 

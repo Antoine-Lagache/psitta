@@ -14,7 +14,6 @@ import 'package:psitta/infrastructure/persistence/repositories/learning_bank_rep
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 import 'package:psitta/domain/exercise/exercise.dart';
-import 'package:psitta/domain/exercise/character_exercise.dart';
 
 
 import 'package:psitta/infrastructure/persistence/mappers/exercise_history_mapper.dart';
@@ -223,7 +222,7 @@ class ExerciseRepository {
     Exercise exercise,
   ) async {
     final progress = await _progress.getById(tx, exercise.id);
-    if (progress == null || progress.exerciseId != exercise.editorialId) {
+    if (progress == null || progress.exerciseId != exercise.exerciseId) {
       throw StateError('Exercise does not match its persisted progression');
     }
     await _srs.update(tx, exercise.id, exercise.srsState);
@@ -231,7 +230,7 @@ class ExerciseRepository {
       for (final sentence in exercise.sentences.sentences) {
         await _sentenceProgress.upsert(
           tx,
-          SentenceInstanceProgressId((exercise.id, sentence.id)),
+          SentenceInstanceProgressId((exercise.id, sentence.entityId)),
           sentence.state,
         );
       }

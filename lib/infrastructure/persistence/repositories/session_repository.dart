@@ -29,9 +29,6 @@ class SessionRepository {
     List<ExerciseResume> resumes,
   ) async {
     final bank = result.bankId;
-    if (bank == null || result.commitUid == null) {
-      throw ArgumentError('Missing session bank context');
-    }
     for (final resume in resumes) {
       final progress = await ExerciseProgressDao().getById(tx, resume.exerciseId);
       if (progress == null || progress.bankId != bank) {
@@ -79,7 +76,7 @@ class SessionRepository {
       final id = result.id;
       final bank = result.bankId;
       final commit = result.commitUid;
-      if (id == null || bank == null || commit == null) {
+      if (id == null) {
         throw ArgumentError('Missing persisted session context');
       }
       final state = await LearningBankRepository(database).getStateAt(tx, commit);
@@ -98,6 +95,8 @@ class SessionRepository {
         exercises: exercises,
         sessionType: result.sessionType,
         config: config,
+        bankId: bank,
+        commitUid: commit,
         existingSessionResult: result,
       );
     });

@@ -25,10 +25,9 @@ class SentenceMapper {
       throw ArgumentError('Sentence definition is not active');
     }
     return SentenceInstance(
-      id: id,
-      editorialId: ref,
-      contentId: contentId,
-      editorialContentId: BankReferenceMapper.content(state, contentId),
+      id: ref,
+      entityId: id,
+      contentId: BankReferenceMapper.content(state, contentId),
       state: progress,
     );
   }
@@ -48,44 +47,12 @@ class SentenceMapper {
       throw ArgumentError('Sentence group definition does not match');
     }
     for (var i = 0; i < ids.length; i++) {
-      if (sentences[i].editorialId !=
+      if (sentences[i].id !=
           BankReferenceMapper.sentence(state, ids[i] as int)) {
         throw ArgumentError('Sentence group members do not match');
       }
     }
-    return SentenceGroup(id: id, editorialId: ref, sentences: sentences);
-  }
-
-  static SentenceGroup toDomain(SentenceGroupPersistence persistence) {
-    return SentenceGroup(
-      id: persistence.id!,
-      sentences: persistence.sentenceInstances.map(_toDomainSentenceInstance).toList(),
-    );
-  }
-
-  static SentenceGroupPersistence toPersistence(SentenceGroup domain) {
-    return SentenceGroupPersistence(
-      id: domain.id,
-      sentenceInstances: domain.sentences.map(_toPersistenceSentenceInstance).toList(),
-    );
-  }
-
-  /// Builds a persistence copy with every sentence state reset.
-  static SentenceGroupPersistence resetGroupProgress(
-    SentenceGroupPersistence sentenceGroup,
-  ) {
-    return SentenceGroupPersistence(
-      id: sentenceGroup.id,
-      sentenceInstances: sentenceGroup.sentenceInstances
-          .map(
-            (instance) => SentenceInstancePersistence(
-              id: instance.id,
-              contentId: instance.contentId,
-              sentenceState: _toPersistenceSentenceState(SentenceState()),
-            ),
-          )
-          .toList(),
-    );
+    return SentenceGroup(id: ref, sentences: sentences);
   }
 
   /// Builds a new sentence instance with its initial state.
@@ -93,14 +60,6 @@ class SentenceMapper {
     return SentenceInstancePersistence(
       contentId: contentId,
       sentenceState: _toPersistenceSentenceState(SentenceState()),
-    );
-  }
-
-  static SentenceState _toDomainSentenceState(SentenceStatePersistence persistence) {
-    return SentenceState(
-      shownCount: persistence.shownCount,
-      accumulatedScore: persistence.accumulatedScore,
-      isInLearning: persistence.isInLearning,
     );
   }
 
@@ -112,23 +71,4 @@ class SentenceMapper {
     );
   }
 
-  static SentenceInstance _toDomainSentenceInstance(
-    SentenceInstancePersistence persistence,
-  ) {
-    return SentenceInstance(
-      id: persistence.id!,
-      contentId: persistence.contentId,
-      state: _toDomainSentenceState(persistence.sentenceState),
-    );
-  }
-
-  static SentenceInstancePersistence _toPersistenceSentenceInstance(
-    SentenceInstance domain,
-  ) {
-    return SentenceInstancePersistence(
-      id: domain.id,
-      contentId: domain.contentId,
-      sentenceState: _toPersistenceSentenceState(domain.state),
-    );
-  }
 }

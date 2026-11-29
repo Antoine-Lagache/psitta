@@ -31,43 +31,16 @@ class SentenceExerciseMapper {
       throw ArgumentError('Exercise definition or progression does not match');
     }
     final groupId = payload['sentence_group_id'] as int;
-    if (sentences.editorialId != BankReferenceMapper.sentenceGroup(state, groupId)) {
+    if (sentences.id != BankReferenceMapper.sentenceGroup(state, groupId)) {
       throw ArgumentError('Sentence group does not match the exercise');
     }
     return SentenceExercise(
       id: progressId,
-      editorialId: id,
+      exerciseId: id,
       status: status,
       srsState: srsState,
       sentences: sentences,
       trainingCountMax: payload['training_count_max'] as int,
-    );
-  }
-
-  static SentenceExercise sentenceToDomain(
-    SentenceExercisePersistence persistence,
-    bool hasHistory,
-    SentenceGroup sentences,
-  ) {
-    return SentenceExercise(
-      id: ExerciseProgressId(persistence.id!),
-      status: hasHistory ? ExerciseStatus.toReview : ExerciseStatus.newExercise,
-      srsState: SRSStateMapper.toDomainSrsState(
-        persistence.srsState,
-        exerciseId: persistence.id!,
-      ),
-
-      sentences: sentences,
-      trainingCountMax: persistence.trainingCountMax,
-    );
-  }
-
-  static SentenceExercisePersistence sentenceToPersistence(SentenceExercise domain) {
-    return SentenceExercisePersistence(
-      id: domain.id.value,
-      srsState: SRSStateMapper.toPersistenceSrsState(domain.srsState),
-      sentenceGroupId: domain.groupId,
-      trainingCountMax: domain.trainingCountMax,
     );
   }
 

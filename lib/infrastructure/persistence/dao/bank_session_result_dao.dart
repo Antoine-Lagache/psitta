@@ -71,9 +71,6 @@ final class BankSessionResultDao {
     if (result.id != null) throw ArgumentError('Session already has an ID');
     final bankId = result.bankId;
     final commitUid = result.commitUid;
-    if (bankId == null || commitUid == null) {
-      throw ArgumentError('Session must have a bank context');
-    }
     final row = SessionResultMapper.toPersistence(result);
     final rows = await transaction.execute(
       '''

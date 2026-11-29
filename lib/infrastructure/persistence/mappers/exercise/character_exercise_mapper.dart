@@ -29,37 +29,11 @@ class CharacterExerciseMapper {
     final contentId = payload['content_id'] as int;
     return CharacterExercise(
       id: progressId,
-      editorialId: id,
+      exerciseId: id,
       status: status,
       srsState: srsState,
-      contentId: contentId,
-      editorialContentId: BankReferenceMapper.content(state, contentId),
+      contentId: BankReferenceMapper.content(state, contentId),
       trainingCountMax: payload['training_count_max'] as int,
-    );
-  }
-
-  static CharacterExercise characterToDomain(
-    CharacterExercisePersistence persistence,
-    bool hasHistory,
-  ) {
-    return CharacterExercise(
-      id: ExerciseProgressId(persistence.id!),
-      status: hasHistory ? ExerciseStatus.toReview : ExerciseStatus.newExercise,
-      srsState: SRSStateMapper.toDomainSrsState(
-        persistence.srsState,
-        exerciseId: persistence.id!,
-      ),
-      contentId: persistence.contentId,
-      trainingCountMax: persistence.trainingCountMax,
-    );
-  }
-
-  static CharacterExercisePersistence characterToPersistence(CharacterExercise domain) {
-    return CharacterExercisePersistence(
-      id: domain.id.value,
-      srsState: SRSStateMapper.toPersistenceSrsState(domain.srsState),
-      trainingCountMax: domain.trainingCountMax,
-      contentId: domain.contentId,
     );
   }
 

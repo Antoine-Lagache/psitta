@@ -26,8 +26,8 @@ class SessionResultMapper {
 
   static SessionResult toDomain(
     SessionResultPersistence persistence, {
-    LearningBankId? bankId,
-    CommitUid? commitUid,
+    required LearningBankId bankId,
+    required CommitUid commitUid,
   }) {
     final numberOfAnswersByStatus = List<int>.filled(ExerciseStatus.values.length, 0);
     for (final statusCount in persistence.statusCounts) {
