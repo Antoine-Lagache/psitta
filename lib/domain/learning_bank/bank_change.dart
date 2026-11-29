@@ -28,6 +28,10 @@ final class BankChange {
       throw ArgumentError.value(changeType, 'changeType', 'Must not be empty');
     }
     getEntityIdentity();
+    _validatePayload();
+  }
+
+  void _validatePayload() {
     if (changeType == 'add learning bank') {
       _requiredId('source_language');
       _requiredId('target_language');
@@ -35,6 +39,65 @@ final class BankChange {
       final description = this.payload['description'];
       if (description != null && description is! String) {
         throw ArgumentError('Bank description must be a string');
+      }
+    } else if (changeType == 'add exercise') {
+      final type = _requiredId('exercise_type');
+      _requiredInteger('priority_order');
+      if (type == 'word' || type == 'character') {
+        _requiredInteger('content_id');
+      } else if (type == 'sentence') {
+        _requiredInteger('sentence_group_id');
+      } else {
+        throw ArgumentError('Unsupported exercise type: $type');
+      }
+      final maximum = _requiredInteger('training_count_max');
+      if (type == 'word' && maximum != 0) {
+        throw ArgumentError('Word exercises cannot have additional training');
+      }
+    } else if (changeType == 'add sentence') {
+      _requiredInteger('content_id');
+    } else if (changeType == 'add sentence group') {
+      final members = payload['sentence_ids'];
+      if (members is! List ||
+          members.any((id) => id is! int || id < 0) ||
+          members.toSet().length != members.length) {
+        throw ArgumentError('Sentence group requires distinct non-negative sentence IDs');
+      }
+    } else if (changeType == 'add content') {
+      final fields = payload['fields'];
+      if (fields is! List) throw ArgumentError('Content requires a field list');
+      for (final field in fields) {
+        if (field is! Map<String, Object?>) {
+          throw ArgumentError('Content field must be an object');
+        }
+        final type = field['value_type'];
+        final side = field['side'];
+        final order = field['display_order'];
+        final text = field['text_value'];
+        final sha = field['media_sha256'];
+        if (!const ['front', 'back', 'both'].contains(side) || order is! int) {
+          throw ArgumentError('Invalid field side or display order');
+        }
+        if (type == 'text' || type == 'html') {
+          if (text is! String || sha != null) {
+            throw ArgumentError('Text and HTML fields require only a text value');
+          }
+        } else if (const ['image', 'audio', 'video'].contains(type)) {
+          if (sha is! String || sha.trim().isEmpty || text != null) {
+            throw ArgumentError('Media fields require only a media reference');
+          }
+        } else {
+          throw ArgumentError('Unsupported field value type: $type');
+        }
+      }
+    } else if (changeType == 'add media') {
+      _requiredId('filename');
+      _requiredId('mime_type');
+      _requiredInteger('size');
+    } else if (changeType == 'add setting' || changeType == 'update setting') {
+      final value = payload['value'];
+      if (value is! String && value is! num && value is! bool) {
+        throw ArgumentError('Bank settings require scalar JSON values');
       }
     }
   }

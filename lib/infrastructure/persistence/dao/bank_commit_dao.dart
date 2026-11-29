@@ -35,6 +35,13 @@ final class BankCommitDao {
   }
 
   Future<void> insert(sqlite.SqliteWriteContext transaction, BankCommit commit) async {
+    final parentUid = commit.parentUid;
+    if (parentUid != null) {
+      final parent = await getById(transaction, parentUid);
+      if (parent == null || !parent.isFrozen) {
+        throw ArgumentError('A child commit requires a frozen parent');
+      }
+    }
     final row = BankCommitMapper.toPersistence(commit);
     await transaction.execute(
       '''

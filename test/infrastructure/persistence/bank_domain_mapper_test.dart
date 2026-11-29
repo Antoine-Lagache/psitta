@@ -51,17 +51,21 @@ void main() {
   final sentence = change(head, 2, 'add exercise', {
     'exercise_id': 4,
     'exercise_type': 'sentence',
+    'priority_order': 4,
     'sentence_group_id': 3,
     'training_count_max': 2,
   });
   final word = change(head, 3, 'add exercise', {
     'exercise_id': 5,
     'exercise_type': 'word',
+    'priority_order': 5,
+    'training_count_max': 0,
     'content_id': 7,
   });
   final character = change(head, 4, 'add exercise', {
     'exercise_id': 6,
     'exercise_type': 'character',
+    'priority_order': 6,
     'content_id': 7,
     'training_count_max': 1,
   });

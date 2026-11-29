@@ -22,9 +22,13 @@ final class BankState {
     final active = <BankEntityIdentity<Object?>, BankChangeRef>{};
     final seen = <CommitUid>{};
     CommitUid? parent;
+    var parentFrozen = true;
     for (final commit in history) {
       if (commit.parentUid != parent || !seen.add(commit.uid)) {
         throw ArgumentError('Commits must form a linear root-to-head ancestry');
+      }
+      if (!parentFrozen) {
+        throw ArgumentError('Every ancestor commit must be frozen');
       }
       if (commit.formatVersion != 1) {
         throw ArgumentError('Unsupported bank format: ${commit.formatVersion}');
@@ -68,6 +72,7 @@ final class BankState {
         throw ArgumentError('The root commit must define bank metadata');
       }
       parent = commit.uid;
+      parentFrozen = commit.isFrozen;
     }
     return BankState._(history.last.uid, history, Map.unmodifiable(active));
   }

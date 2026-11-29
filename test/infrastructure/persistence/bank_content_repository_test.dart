@@ -53,7 +53,7 @@ void main() {
               },
             ],
           }),
-          change(root, 2, 'add media', {'sha256': 'hash'}),
+          change(root, 2, 'add media', {'sha256': 'hash', 'filename': 'audio.ogg', 'mime_type': 'audio/ogg', 'size': 5}),
         ],
       );
       await BankChangeDao().insertCommit(

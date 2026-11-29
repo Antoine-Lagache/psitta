@@ -31,7 +31,10 @@ void main() {
       changeType: 'add exercise',
       payload: {
         'exercise_id': 42,
-        'content_ref': {'commit_uid': 'root', 'change_id': 1},
+        'exercise_type': 'word',
+        'content_id': 1,
+        'priority_order': 42,
+        'training_count_max': 0,
       },
     );
     final row = BankChangeMapper.toPersistence(change);
