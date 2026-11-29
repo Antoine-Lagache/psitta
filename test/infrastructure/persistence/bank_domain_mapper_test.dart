@@ -1,4 +1,3 @@
-import 'package:psitta/domain/history/exercise_history_entry.dart';
 import 'package:psitta/application/models/content/field_value.dart';
 import 'package:psitta/application/models/content/media.dart';
 import 'package:psitta/domain/exercise/exercise.dart';

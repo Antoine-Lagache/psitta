@@ -1,10 +1,9 @@
-import 'package:psitta/domain/answer/exercise_answer.dart';
+import 'package:psitta/domain/exercise/exercise.dart';
 import 'package:psitta/domain/exercise/sentence_exercise.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
 import 'package:psitta/domain/sessions/session.dart';
-import 'package:psitta/domain/srs/srs_state.dart';
 import 'package:psitta/infrastructure/persistence/dao/media_dao.dart';
 import 'package:psitta/infrastructure/persistence/models/content/media_persistence.dart';
 import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
