@@ -6,12 +6,14 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 /// Resolves application media metadata by its content hash.
 class MediaRepository {
   final sqlite.SqliteDatabase database;
-  final MediaDao _mediaDao;
+  final _mediaDao = MediaDao();
 
-  MediaRepository(this.database) : _mediaDao = MediaDao(database);
+  MediaRepository(this.database);
 
   Future<Media?> getBySHA256(String sha256) async {
-    final media = await _mediaDao.getBySHA256(sha256);
+    final media = await database.readTransaction(
+      (tx) => _mediaDao.getBySHA256(tx, sha256),
+    );
     return media == null ? null : ContentMapper.mediaToDomain(media);
   }
 }

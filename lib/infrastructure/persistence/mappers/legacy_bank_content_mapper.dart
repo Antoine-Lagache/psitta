@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-import 'package:html/parser.dart' as html_parser;
+import 'package:psitta/utils/media_reference.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
@@ -292,7 +292,7 @@ final class LegacyBankContentMapper {
       } else if (sha256 == null && textValue != null) {
         field['text_value'] = textValue;
         if (row['value_type'] == 'html') {
-          referencedMediaShas.addAll(_mediaHashesInHtml(textValue));
+          referencedMediaShas.addAll(mediaHashesInHtml(textValue));
         }
       } else {
         throw StateError(
@@ -340,33 +340,6 @@ final class LegacyBankContentMapper {
       );
     }
     return _MappedContent(changes, UnmodifiableMapView(referencedMedia));
-  }
-
-  static Set<String> _mediaHashesInHtml(String html) {
-    final fragment = html_parser.parseFragment(html);
-    final hashes = <String>{};
-    for (final element in fragment.querySelectorAll('[src], [poster]')) {
-      for (final attribute in ['src', 'poster']) {
-        final value = element.attributes[attribute];
-        if (value == null) continue;
-        const prefix = 'psitta://media/';
-        if (!value.startsWith(prefix)) continue;
-        final sha256 = value.substring(prefix.length);
-        final valid =
-            sha256.length == 64 &&
-            sha256.codeUnits.every(
-              (unit) =>
-                  (unit >= 48 && unit <= 57) ||
-                  (unit >= 65 && unit <= 70) ||
-                  (unit >= 97 && unit <= 102),
-            );
-        if (!valid) {
-          throw const FormatException('HTML media reference must contain a SHA-256');
-        }
-        hashes.add(sha256);
-      }
-    }
-    return hashes;
   }
 
   static int _compareChanges(

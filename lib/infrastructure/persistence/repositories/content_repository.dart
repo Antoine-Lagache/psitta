@@ -33,7 +33,7 @@ class ContentRepository {
     for (final raw in change.payload['fields'] as List) {
       final sha = (raw as Map<String, Object?>)['media_sha256'] as String?;
       if (sha == null || mediaBySha.containsKey(sha)) continue;
-      final media = await MediaDao(database).getBySHA256InTransaction(tx, sha);
+      final media = await MediaDao().getBySHA256(tx, sha);
       if (media == null) throw StateError('Missing media: $sha');
       mediaBySha[sha] = ContentMapper.mediaToDomain(media);
     }

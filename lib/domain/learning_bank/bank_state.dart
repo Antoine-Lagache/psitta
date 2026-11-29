@@ -1,3 +1,4 @@
+import 'package:psitta/utils/media_reference.dart';
 import '../identity/entity_id.dart';
 import 'bank_change.dart';
 import 'bank_commit.dart';
@@ -120,7 +121,12 @@ final class BankState {
       ],
       'add content' => [
         for (final field in (payload['fields'] as List).cast<Map<String, Object?>>())
-          if (field['media_sha256'] case final String sha) MediaIdentity(sha),
+          ...[
+            if (field['media_sha256'] case final String sha) MediaIdentity(sha),
+            if (field['value_type'] == 'html')
+              for (final hash in mediaHashesInHtml(field['text_value'] as String))
+                MediaIdentity(hash),
+          ],
       ],
       _ => [],
     };

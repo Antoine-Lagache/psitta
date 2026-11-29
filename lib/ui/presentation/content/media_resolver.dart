@@ -1,3 +1,4 @@
+import 'package:psitta/utils/media_reference.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:psitta/application/controllers/content_controller.dart';
@@ -25,13 +26,8 @@ class MediaResolver {
   }
 
   Future<void> _resolveAttribute(Element element, String attribute) async {
-    final value = element.attributes[attribute];
-
-    if (value == null || !value.startsWith('media://')) {
-      return;
-    }
-
-    final sha256 = value.substring('media://'.length);
+    final sha256 = mediaHashFromUri(element.attributes[attribute]);
+    if (sha256 == null) return;
 
     final media = await _contentController.getMediaBySHA256(sha256);
 
