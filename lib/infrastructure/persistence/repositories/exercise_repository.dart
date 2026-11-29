@@ -16,9 +16,6 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:psitta/domain/exercise/exercise.dart';
 import 'package:psitta/domain/exercise/character_exercise.dart';
 
-import 'package:psitta/infrastructure/persistence/dao/exercise_dao.dart';
-import 'package:psitta/infrastructure/persistence/dao/exercise_history_dao.dart';
-import 'package:psitta/infrastructure/persistence/dao/sentence_group_dao.dart';
 
 import 'package:psitta/infrastructure/persistence/mappers/exercise_history_mapper.dart';
 import 'package:psitta/infrastructure/persistence/mappers/exercise/sentence_exercise_mapper.dart';
@@ -29,14 +26,7 @@ import 'package:psitta/infrastructure/persistence/mappers/sentence_mapper.dart';
 class ExerciseRepository {
   final sqlite.SqliteDatabase database;
 
-  final ExerciseDao _exerciseDao;
-  final ExerciseHistoryDao _historyDao;
-  final SentenceGroupDao _sentencesDao;
-
-  ExerciseRepository(this.database)
-    : _exerciseDao = ExerciseDao(database),
-      _historyDao = ExerciseHistoryDao(database),
-      _sentencesDao = SentenceGroupDao(database);
+  ExerciseRepository(this.database);
 
   final _bankChanges = BankChangeDao();
   final _progress = ExerciseProgressDao();
@@ -65,17 +55,17 @@ class ExerciseRepository {
     return change;
   }
 
-  Future<Exercise?> getByProgressId(ExerciseProgressId id) {
+  Future<Exercise?> getById(ExerciseProgressId id) {
     return database.readTransaction((tx) async {
       final progress = await _progress.getById(tx, id);
       if (progress == null) return null;
       final state = await _stateForBank(tx, progress.bankId);
-      return getByProgressIdInTransaction(tx, id, progress.bankId, state);
+      return getByIdInTransaction(tx, id, progress.bankId, state);
     });
   }
 
   /// Reuses the caller's editorial snapshot, including when resuming a session.
-  Future<Exercise> getByProgressIdInTransaction(
+  Future<Exercise> getByIdInTransaction(
     sqlite.SqliteReadContext tx,
     ExerciseProgressId id,
     LearningBankId bankId,
@@ -117,31 +107,7 @@ class ExerciseRepository {
         );
         break;
       case 'sentence':
-        final groupRef = BankReferenceMapper.sentenceGroup(
-          state,
-          change.payload['sentence_group_id'] as int,
-        );
-        final groupChange = await _requireChange(tx, groupRef);
-        final states = {
-          for (final entry in await _sentenceProgress.getByExercise(tx, id))
-            entry.id.sentenceId: entry.state,
-        };
-        final sentences = [
-          for (final raw in groupChange.payload['sentence_ids'] as List)
-            SentenceMapper.instanceFromBankChange(
-              change: await _requireChange(
-                tx,
-                BankReferenceMapper.sentence(state, raw as int),
-              ),
-              state: state,
-              progress: states[raw] ?? SentenceState(),
-            ),
-        ];
-        final group = SentenceMapper.groupFromBankChange(
-          change: groupChange,
-          state: state,
-          sentences: sentences,
-        );
+        final group = await _loadSentenceGroup(tx, id, state, change);
         exercise = SentenceExerciseMapper.fromBankChange(
           change: change,
           state: state,
@@ -164,7 +130,40 @@ class ExerciseRepository {
     return exercise;
   }
 
-  Future<List<Exercise>> getBankDueExercises(
+  Future<SentenceGroup> _loadSentenceGroup(
+    sqlite.SqliteReadContext tx,
+    ExerciseProgressId id,
+    BankState state,
+    BankChange change,
+  ) async {
+    final groupRef = BankReferenceMapper.sentenceGroup(
+      state,
+      change.payload['sentence_group_id'] as int,
+    );
+    final groupChange = await _requireChange(tx, groupRef);
+    final states = {
+      for (final entry in await _sentenceProgress.getByExercise(tx, id))
+        entry.id.sentenceId: entry.state,
+    };
+    final sentences = [
+      for (final raw in groupChange.payload['sentence_ids'] as List)
+        SentenceMapper.instanceFromBankChange(
+          change: await _requireChange(
+            tx,
+            BankReferenceMapper.sentence(state, raw as int),
+          ),
+          state: state,
+          progress: states[raw] ?? SentenceState(),
+        ),
+    ];
+    return SentenceMapper.groupFromBankChange(
+      change: groupChange,
+      state: state,
+      sentences: sentences,
+    );
+  }
+
+  Future<List<Exercise>> getDueExercises(
     LearningBankId bankId,
     DateTime now,
     int count,
@@ -180,12 +179,12 @@ class ExerciseRepository {
       );
       final state = await _stateForBank(tx, bankId);
       return [
-        for (final id in ids) await getByProgressIdInTransaction(tx, id, bankId, state),
+        for (final id in ids) await getByIdInTransaction(tx, id, bankId, state),
       ];
     });
   }
 
-  Future<List<Exercise>> getBankNewExercises(
+  Future<List<Exercise>> getNewExercises(
     LearningBankId bankId,
     int count,
     String? type,
@@ -194,12 +193,12 @@ class ExerciseRepository {
       final ids = await _srs.getNewExercises(tx, bankId, count, type);
       final state = await _stateForBank(tx, bankId);
       return [
-        for (final id in ids) await getByProgressIdInTransaction(tx, id, bankId, state),
+        for (final id in ids) await getByIdInTransaction(tx, id, bankId, state),
       ];
     });
   }
 
-  Future<int> countBankDueExercises(
+  Future<int> countDueExercises(
     LearningBankId bankId,
     DateTime now,
     String? type,
@@ -207,19 +206,19 @@ class ExerciseRepository {
     (tx) => _srs.countDueExercises(tx, bankId, now.microsecondsSinceEpoch, type),
   );
 
-  Future<int> countBankNewExercises(LearningBankId bankId, String? type) =>
+  Future<int> countNewExercises(LearningBankId bankId, String? type) =>
       database.readTransaction((tx) => _srs.countNewExercises(tx, bankId, type));
 
   Future<Map<String, ({int notStarted, int started, int mastered})>>
-  countBankProgressByType(LearningBankId bankId) =>
+  countProgressByType(LearningBankId bankId) =>
       database.readTransaction((tx) => _srs.countProgressByType(tx, bankId));
 
-  Future<void> saveBankExercise(Exercise exercise) async {
-    await database.writeTransaction((tx) => saveBankExerciseInTransaction(tx, exercise));
+  Future<void> save(Exercise exercise) async {
+    await database.writeTransaction((tx) => saveInTransaction(tx, exercise));
     exercise.newHistoryEntry.clear();
   }
 
-  Future<void> saveBankExerciseInTransaction(
+  Future<void> saveInTransaction(
     sqlite.SqliteWriteContext tx,
     Exercise exercise,
   ) async {
@@ -243,7 +242,7 @@ class ExerciseRepository {
     );
   }
 
-  Future<void> resetBankProgress(ExerciseProgressId id) {
+  Future<void> resetProgress(ExerciseProgressId id) {
     return database.writeTransaction((tx) async {
       if (await _progress.getById(tx, id) == null) {
         throw StateError('Missing progression: $id');
@@ -256,190 +255,4 @@ class ExerciseRepository {
     });
   }
 
-  Future<Map<String, ({int notStarted, int started, int mastered})>>
-  countProgressByType() => _exerciseDao.countProgressByType();
-
-  Future<int> createWordExercise(int contentId) async {
-    return await _exerciseDao.insert(WordExerciseMapper.newWordExercise(contentId));
-  }
-
-  Future<int> createSentenceExercise(int sentenceGroupId, int trainingCount) async {
-    final sentenceGroup = await _sentencesDao.getById(sentenceGroupId);
-    if (sentenceGroup == null) {
-      throw StateError('Missing SentenceGroup with id $sentenceGroupId');
-    }
-    if (sentenceGroup.sentenceInstances.isEmpty) {
-      throw ArgumentError('A SentenceExercise requires at least one sentence');
-    }
-    return await _exerciseDao.insert(
-      SentenceExerciseMapper.newSentenceExercise(sentenceGroupId, trainingCount),
-    );
-  }
-
-  Future<int> createCharacterExercise(int contentId, {int trainingCountMax = 0}) =>
-      _exerciseDao.insert(
-        CharacterExerciseMapper.newCharacterExercise(
-          contentId,
-          trainingCountMax: trainingCountMax,
-        ),
-      );
-
-  Future<Exercise?> getById(int id) async {
-    final ExercisePersistence? persistence = await _exerciseDao.getById(id);
-
-    if (persistence == null) return null;
-
-    final hasHistory = await _historyDao.hasHistory(persistence.id!);
-
-    return _toDomain(persistence, hasHistory);
-  }
-
-  Future<List<Exercise>> getDueExercises(DateTime now, int count, String? type) async {
-    final persistenceExercises = await _exerciseDao.getDueExercises(
-      now.microsecondsSinceEpoch,
-      count,
-      type,
-    );
-
-    final exercises = <Exercise>[];
-
-    for (final persistence in persistenceExercises) {
-      final hasHistory = await _historyDao.hasHistory(persistence.id!);
-      exercises.add(await _toDomain(persistence, hasHistory));
-    }
-
-    return exercises;
-  }
-
-  Future<List<Exercise>> getNewExercises(int count, String? type) async {
-    final persistenceExercises = await _exerciseDao.getNewExercises(count, type);
-
-    final exercises = <Exercise>[];
-
-    for (final persistence in persistenceExercises) {
-      exercises.add(await _toDomain(persistence, false));
-    }
-
-    return exercises;
-  }
-
-  Future<int> countDueExercises(DateTime now, String? type) {
-    return _exerciseDao.countDueExercises(now.microsecondsSinceEpoch, type);
-  }
-
-  Future<int> countNewExercises(String? type) {
-    return _exerciseDao.countNewExercises(type);
-  }
-
-  /// Atomically stores scheduling, sentence progress, and pending history.
-  Future<void> save(Exercise exercise) async {
-    await database.writeTransaction((txn) => saveInTransaction(txn, exercise));
-    exercise.newHistoryEntry.clear();
-  }
-
-  /// Stores an exercise inside a transaction coordinated by another repository.
-  Future<void> saveInTransaction(sqlite.SqliteWriteContext txn, Exercise exercise) async {
-    ExercisePersistence persistence;
-    switch (exercise) {
-      case WordExercise word:
-        persistence = WordExerciseMapper.wordToPersistence(word);
-        break;
-      case SentenceExercise sentence:
-        persistence = SentenceExerciseMapper.sentenceToPersistence(sentence);
-        final group = SentenceMapper.toPersistence(sentence.sentences);
-        await _sentencesDao.updateSentencesState(txn, group);
-        break;
-      case CharacterExercise character:
-        persistence = CharacterExerciseMapper.characterToPersistence(character);
-        break;
-      default:
-        throw StateError("Unknown Exercise type");
-    }
-
-    if (persistence.id == null) {
-      throw ArgumentError("Cannot update an entity that doesn't have an id");
-    }
-
-    await _exerciseDao.updateSrsState(txn, persistence.id!, persistence.srsState);
-
-    await _historyDao.insertAll(
-      txn,
-      exercise.newHistoryEntry
-          .map((entry) => ExerciseHistoryMapper.toPersistence(entry))
-          .toList(),
-    );
-  }
-
-  Future<void> delete(int exerciseId) async {
-    await _exerciseDao.delete(exerciseId);
-  }
-
-  /// Restores an exercise and its sentences to their initial learning state.
-  Future<void> resetProgress(int exerciseId) async {
-    final exercise = await _exerciseDao.getById(exerciseId);
-    if (exercise == null) {
-      throw StateError("Missing Exercise with id $exerciseId");
-    }
-    await database.writeTransaction((txn) async {
-      ExercisePersistence resetExercise;
-      switch (exercise) {
-        case WordExercisePersistence word:
-          resetExercise = WordExerciseMapper.newWordExercise(
-            word.contentId,
-            id: exerciseId,
-          );
-          break;
-        case SentenceExercisePersistence sentence:
-          resetExercise = SentenceExerciseMapper.newSentenceExercise(
-            sentence.sentenceGroupId,
-            sentence.trainingCountMax,
-            id: exerciseId,
-          );
-          final group = await _sentencesDao.getByIdInTransaction(
-            txn,
-            sentence.sentenceGroupId,
-          );
-          if (group == null) {
-            throw StateError("Missing SentenceGroup for sentenceExercise");
-          }
-          await _sentencesDao.update(txn, SentenceMapper.resetGroupProgress(group));
-          break;
-        case CharacterExercisePersistence character:
-          resetExercise = CharacterExerciseMapper.newCharacterExercise(
-            character.contentId,
-            trainingCountMax: character.trainingCountMax,
-            id: exerciseId,
-          );
-          break;
-      }
-
-      await _historyDao.deleteAll(txn, exerciseId);
-      await _exerciseDao.update(txn, resetExercise);
-    });
-  }
-
-  Future<Exercise> _toDomain(ExercisePersistence persistence, bool hasHistory) async {
-    switch (persistence) {
-      case WordExercisePersistence word:
-        return WordExerciseMapper.wordToDomain(word, hasHistory);
-
-      case SentenceExercisePersistence sentence:
-        final sentencesPersistence = await _sentencesDao.getById(
-          sentence.sentenceGroupId,
-        );
-
-        if (sentencesPersistence == null) {
-          throw StateError(
-            'Missing sentence group ${sentence.sentenceGroupId} '
-            'for exercise ${sentence.id}',
-          );
-        }
-
-        final sentences = SentenceMapper.toDomain(sentencesPersistence);
-
-        return SentenceExerciseMapper.sentenceToDomain(sentence, hasHistory, sentences);
-      case CharacterExercisePersistence character:
-        return CharacterExerciseMapper.characterToDomain(character, hasHistory);
-    }
-  }
 }

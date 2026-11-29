@@ -150,4 +150,9 @@ final class BankSessionResultDao {
   Future<void> delete(sqlite.SqliteWriteContext transaction, SessionResultId id) async {
     await transaction.execute('DELETE FROM session_result WHERE id = ?', [id.value]);
   }
+
+  Future<void> deleteAll(sqlite.SqliteWriteContext tx) async {
+    await tx.execute('DELETE FROM session_result');
+  }
+
 }

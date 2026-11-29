@@ -71,4 +71,12 @@ final class SentenceInstanceProgressDao {
       [id.exerciseProgressId.value, id.sentenceId],
     );
   }
+
+  Future<void> resetAll(sqlite.SqliteWriteContext tx) async {
+    await tx.execute('''
+      UPDATE sentence_instance_progress
+      SET shown_count = 0, accumulated_score = 0, is_in_learning = 0
+      ''');
+  }
+
 }

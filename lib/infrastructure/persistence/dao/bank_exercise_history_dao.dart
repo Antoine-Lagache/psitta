@@ -126,4 +126,9 @@ final class BankExerciseHistoryDao {
       [id.value],
     );
   }
+
+  Future<void> deleteAllEntries(sqlite.SqliteWriteContext tx) async {
+    await tx.execute('DELETE FROM exercise_history');
+  }
+
 }

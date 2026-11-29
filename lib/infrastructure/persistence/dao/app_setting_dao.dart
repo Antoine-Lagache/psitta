@@ -32,4 +32,11 @@ class AppSettingDao {
       }
     });
   }
+
+  Future<void> resetStreak(sqlite.SqliteWriteContext tx) async {
+    await tx.execute(
+      "DELETE FROM app_setting WHERE key LIKE 'statistics.daily_streak.%'",
+    );
+  }
+
 }
