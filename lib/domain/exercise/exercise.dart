@@ -19,8 +19,7 @@ abstract class Exercise {
   final ExerciseProgressId id;
 
   /// Exact editorial definition; corrections can change this without losing progress.
-  /// Nullable only while legacy repositories are still in use.
-  final ExerciseId? editorialId;
+  final ExerciseId exerciseId;
   ExerciseStatus status;
 
   SRSState srsState;
@@ -36,7 +35,7 @@ abstract class Exercise {
 
   Exercise({
     required this.id,
-    this.editorialId,
+    required this.exerciseId,
     required this.status,
     required this.srsState,
     this.trainingCountMax = 0,
@@ -51,7 +50,7 @@ abstract class Exercise {
   }
 
   /// Returns the identifier used by the application layer to load the content.
-  int getContentId();
+  ContentId getContentId();
 
   /// Captures the transient state required to pause and resume a session.
   ExerciseResume getResume() =>

@@ -1,11 +1,9 @@
 /// Defines the structure and rendering behavior of a content field.
 class FieldDefinition {
-  /// Legacy definition row ID; bank fields embed their definition directly.
-  final int? id;
   final FieldValueType valueType;
   final FieldSide side;
 
-  FieldDefinition({this.id, required this.valueType, required this.side});
+  FieldDefinition({required this.valueType, required this.side});
 }
 
 enum FieldValueType {

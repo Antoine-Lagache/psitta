@@ -13,10 +13,7 @@ class ExerciseHistoryEntry {
   /// Exercise status at the time the answer was submitted.
   final ExerciseStatus status;
 
-  /// Legacy sentence row ID; removed when history uses editorial references only.
-  final int? sentenceInstanceId;
-
-  /// Exact sentence presented; null for non-sentence exercises or legacy history.
+  /// Exact sentence presented; null for non-sentence exercises.
   final SentenceId? sentenceId;
 
   ExerciseHistoryEntry({
@@ -25,7 +22,6 @@ class ExerciseHistoryEntry {
     required this.grade,
     required this.answeredAt,
     required this.status,
-    this.sentenceInstanceId,
     this.sentenceId,
   });
 
@@ -33,7 +29,6 @@ class ExerciseHistoryEntry {
     required SubmittedExerciseAnswer answer,
     required ExerciseProgressId exerciseId,
     required ExerciseStatus status,
-    int? sentenceInstanceId,
     SentenceId? sentenceId,
   }) {
     return ExerciseHistoryEntry(
@@ -41,7 +36,6 @@ class ExerciseHistoryEntry {
       grade: answer.grade,
       answeredAt: answer.answeredAt,
       status: status,
-      sentenceInstanceId: sentenceInstanceId,
       sentenceId: sentenceId,
     );
   }

@@ -3,13 +3,11 @@ import 'package:psitta/domain/exercise/exercise.dart';
 
 /// Provides reading and writing practice for a character or word.
 class CharacterExercise extends Exercise {
-  final int contentId;
-  final ContentId? editorialContentId;
+  final ContentId contentId;
 
   CharacterExercise({
     required this.contentId,
-    this.editorialContentId,
-    super.editorialId,
+    required super.exerciseId,
     required super.id,
     required super.status,
     required super.srsState,
@@ -18,5 +16,5 @@ class CharacterExercise extends Exercise {
   });
 
   @override
-  int getContentId() => contentId;
+  ContentId getContentId() => contentId;
 }

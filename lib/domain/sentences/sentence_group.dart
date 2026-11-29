@@ -5,11 +5,10 @@ import 'sentence_instance.dart';
 
 /// Groups sentence variants that belong to the same sentence exercise.
 class SentenceGroup {
-  final int id;
-  final SentenceGroupId? editorialId;
+  final SentenceGroupId id;
   final List<SentenceInstance> sentences;
 
-  SentenceGroup({required this.id, required this.sentences, this.editorialId});
+  SentenceGroup({required this.id, required this.sentences});
 
   /// Deterministically selects the least-known sentence in the group.
   SentenceInstance getSentence() {

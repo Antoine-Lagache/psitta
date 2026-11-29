@@ -4,20 +4,17 @@ import 'package:psitta/domain/srs/sentence_state.dart';
 /// Links one sentence content item to its independent learning state.
 class SentenceInstance {
   /// Numeric payload identity used to track per-exercise sentence progression.
-  final int id;
+  final int entityId;
 
   /// Exact editorial definition used for answer history.
-  /// Nullable only during the legacy persistence transition.
-  final SentenceId? editorialId;
-  final ContentId? editorialContentId;
-  final int contentId;
+  final SentenceId id;
+  final ContentId contentId;
   final SentenceState state;
 
   SentenceInstance({
     required this.id,
     required this.contentId,
     required this.state,
-    this.editorialId,
-    this.editorialContentId,
+    required this.entityId,
   });
 }
