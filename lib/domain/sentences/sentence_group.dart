@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/srs/grade.dart';
 
 import 'sentence_instance.dart';
@@ -5,9 +6,10 @@ import 'sentence_instance.dart';
 /// Groups sentence variants that belong to the same sentence exercise.
 class SentenceGroup {
   final int id;
+  final SentenceGroupId? editorialId;
   final List<SentenceInstance> sentences;
 
-  SentenceGroup({required this.id, required this.sentences});
+  SentenceGroup({required this.id, required this.sentences, this.editorialId});
 
   /// Deterministically selects the least-known sentence in the group.
   SentenceInstance getSentence() {

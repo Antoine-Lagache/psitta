@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/dao/bank_exercise_history_dao.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/exercise/exercise_status.dart';
 import 'package:psitta/domain/history/exercise_history_entry.dart';
@@ -8,6 +9,31 @@ import 'package:psitta/utils/conversion/time_conversion.dart';
 /// Translates answer-history entries to and from database-safe values.
 class ExerciseHistoryMapper {
   const ExerciseHistoryMapper();
+
+  static ExerciseHistoryEntry fromBankHistory(BankHistoryEntry entry) {
+    return ExerciseHistoryEntry(
+      id: entry.id,
+      exerciseId: entry.exerciseId,
+      grade: entry.grade,
+      answeredAt: entry.answeredAt,
+      status: entry.status,
+      sentenceId: entry.sentenceId,
+    );
+  }
+
+  static BankHistoryEntry toBankHistory(ExerciseHistoryEntry entry) {
+    if (entry.sentenceInstanceId != null && entry.sentenceId == null) {
+      throw ArgumentError('Missing exact editorial sentence reference');
+    }
+    return (
+      id: entry.id,
+      exerciseId: entry.exerciseId,
+      grade: entry.grade,
+      answeredAt: entry.answeredAt,
+      status: entry.status,
+      sentenceId: entry.sentenceId,
+    );
+  }
 
   static ExerciseHistoryPersistence toPersistence(ExerciseHistoryEntry domain) {
     return ExerciseHistoryPersistence(

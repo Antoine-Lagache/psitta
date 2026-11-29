@@ -14,6 +14,7 @@ class ExerciseHistoryEntry {
 
   /// Identifies the answered sentence for sentence exercises.
   final int? sentenceInstanceId;
+  final SentenceId? sentenceId;
 
   ExerciseHistoryEntry({
     this.id,
@@ -22,6 +23,7 @@ class ExerciseHistoryEntry {
     required this.answeredAt,
     required this.status,
     this.sentenceInstanceId,
+    this.sentenceId,
   });
 
   factory ExerciseHistoryEntry.fromAnswer({
@@ -29,6 +31,7 @@ class ExerciseHistoryEntry {
     required ExerciseProgressId exerciseId,
     required ExerciseStatus status,
     int? sentenceInstanceId,
+    SentenceId? sentenceId,
   }) {
     return ExerciseHistoryEntry(
       exerciseId: exerciseId,
@@ -36,6 +39,7 @@ class ExerciseHistoryEntry {
       answeredAt: answer.answeredAt,
       status: status,
       sentenceInstanceId: sentenceInstanceId,
+      sentenceId: sentenceId,
     );
   }
 }

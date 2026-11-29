@@ -14,6 +14,7 @@ class SentenceExercise extends Exercise {
     required super.trainingCountMax,
     super.trainingCount,
     required super.id,
+    super.editorialId,
     required super.status,
     required super.srsState,
   }) : _sentences = sentences {
@@ -44,6 +45,7 @@ class SentenceExercise extends Exercise {
         exerciseId: id,
         status: answeredStatus,
         sentenceInstanceId: _sentences.getSentence().id,
+        sentenceId: _sentences.getSentence().editorialId,
       ),
     );
   }

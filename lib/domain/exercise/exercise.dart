@@ -16,6 +16,8 @@ export 'package:psitta/domain/srs/srs_state.dart';
 /// Base runtime model that coordinates intra-session status and SRS state.
 abstract class Exercise {
   final ExerciseProgressId id;
+  // Nullable only while the legacy repositories are still in use.
+  final ExerciseId? editorialId;
   ExerciseStatus status;
 
   SRSState srsState;
@@ -31,6 +33,7 @@ abstract class Exercise {
 
   Exercise({
     required this.id,
+    this.editorialId,
     required this.status,
     required this.srsState,
     this.trainingCountMax = 0,
