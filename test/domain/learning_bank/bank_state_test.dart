@@ -1,0 +1,84 @@
+import 'package:psitta/domain/identity/entity_id.dart';
+import 'package:psitta/domain/learning_bank/bank_change.dart';
+import 'package:psitta/domain/learning_bank/bank_commit.dart';
+import 'package:psitta/domain/learning_bank/bank_entity_identity.dart';
+import 'package:psitta/domain/learning_bank/bank_state.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final root = CommitUid('root');
+  final head = CommitUid('head');
+  final commits = [
+    BankCommit(uid: root, parentUid: null, isFrozen: true),
+    BankCommit(uid: head, parentUid: root, isFrozen: true),
+  ];
+
+  BankChange change(
+    CommitUid uid,
+    int id,
+    String type,
+    Map<String, Object?> payload, {
+    BankChangeRef? previous,
+  }) => BankChange(
+    ref: BankChangeRef(commitUid: uid, changeId: id),
+    previousChangeRef: previous,
+    changeType: type,
+    payload: payload,
+  );
+
+  test('snapshot keeps inherited, replaced and re-added references only', () async {
+    final word = change(root, 0, 'add exercise', {'exercise_id': 1});
+    final content = change(root, 1, 'add content', {'content_id': 1});
+    final media = change(root, 2, 'add media', {'sha256': 'a'});
+    final removed = change(root, 3, 'add media', {'sha256': 'b'});
+    final setting = change(root, 4, 'add setting', {'profile': 'p', 'key': 'k'});
+    final replacement = change(
+      head,
+      3,
+      'update setting',
+      {'profile': 'p', 'key': 'k'},
+      previous: setting.ref,
+    );
+    final readded = change(head, 2, 'add media', {'sha256': 'a'});
+    final loaded = <CommitUid>[];
+    final state = await BankState.build(commits, (uid) async {
+      loaded.add(uid);
+      return uid == root
+          ? [word, content, media, removed, setting]
+          : [
+              change(head, 0, 'remove media', {'sha256': 'a'}, previous: media.ref),
+              change(head, 1, 'remove media', {'sha256': 'b'}, previous: removed.ref),
+              readded,
+              replacement,
+            ];
+    });
+    expect(loaded, [root, head]);
+    expect(state.headCommitUid, head);
+    expect(state.commits, commits);
+    expect(state.activeEntities, {
+      const ExerciseIdentity(1): word.ref,
+      const ContentIdentity(1): content.ref,
+      const MediaIdentity('a'): readded.ref,
+      const SettingIdentity(('p', 'k')): replacement.ref,
+    });
+    expect(() => state.activeEntities.clear(), throwsUnsupportedError);
+    expect(() => state.commits.clear(), throwsUnsupportedError);
+  });
+
+  test('rejects missing ancestry and unordered changes', () async {
+    await expectLater(BankState.build([], (_) async => []), throwsArgumentError);
+    await expectLater(
+      BankState.build([commits.last], (_) async => []),
+      throwsArgumentError,
+    );
+    await expectLater(
+      BankState.build([commits.first], (_) async {
+        return [
+          change(root, 2, 'add exercise', {'exercise_id': 1}),
+          change(root, 1, 'add content', {'content_id': 1}),
+        ];
+      }),
+      throwsArgumentError,
+    );
+  });
+}
