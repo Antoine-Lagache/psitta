@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'dart:async';
 
@@ -20,10 +21,12 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import '../../infrastructure/persistence/support/persistence_test_database.dart';
+import '../../infrastructure/persistence/support/bank_fixture.dart';
 import '../../support/srs_state_fixtures.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository exerciseRepository;
   late SessionRepository sessionRepository;
@@ -31,8 +34,10 @@ void main() {
   late Duration elapsed;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     exerciseRepository = ExerciseRepository(database);
     sessionRepository = SessionRepository(
       database,
@@ -50,6 +55,7 @@ void main() {
     Duration Function()? elapsedClock,
   }) {
     return SessionController(
+      learningBankRepository: LearningBankRepository(database),
       sessionRepository: sessions ?? sessionRepository,
       exerciseRepository: exerciseRepository,
       contentController: ContentController(
@@ -62,15 +68,9 @@ void main() {
     );
   }
 
-  Future<int> createWordExercise() async {
-    final contentId = await testDatabase.insertContent();
-    return exerciseRepository.createWordExercise(contentId);
-  }
+  Future<ExerciseProgressId> createWordExercise() => bank.addExercise('word');
 
-  Future<int> createCharacterExercise() async {
-    final contentId = await testDatabase.insertContent();
-    return exerciseRepository.createCharacterExercise(contentId);
-  }
+  Future<ExerciseProgressId> createCharacterExercise() => bank.addExercise('character');
 
   SessionOverview overviewOf(List<SessionOverview> overviews, SessionType sessionType) {
     return overviews.singleWhere((overview) => overview.sessionType == sessionType);
@@ -111,7 +111,7 @@ void main() {
     test(
       'builds limited overviews with a fresh timestamp for each session type',
       () async {
-        final exerciseIds = <int>[];
+        final exerciseIds = <ExerciseProgressId>[];
         for (var index = 0; index < 12; index++) {
           exerciseIds.add(await createWordExercise());
         }
@@ -189,11 +189,11 @@ void main() {
         exercises: exercises,
         sessionType: SessionType.wordSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       session.beginSession(now);
-      session.intermediateResult.id = SessionResultId(
-        await sessionRepository.save(session),
-      );
+      session.intermediateResult.id = await sessionRepository.save(session);
 
       final wordOverview = overviewOf(
         await createController().getSessionOverviews(),

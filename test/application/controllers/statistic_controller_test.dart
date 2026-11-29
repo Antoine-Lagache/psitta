@@ -1,4 +1,4 @@
-import 'package:psitta/domain/identity/entity_id.dart';
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/application/controllers/statistic_controller.dart';
 import 'package:psitta/domain/answer/exercise_answer.dart';
 import 'package:psitta/domain/exercise/word_exercise.dart';
@@ -11,23 +11,28 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import '../../infrastructure/persistence/support/persistence_test_database.dart';
+import '../../infrastructure/persistence/support/bank_fixture.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository exerciseRepository;
   late SessionRepository sessionRepository;
   late StatisticController controller;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     exerciseRepository = ExerciseRepository(database);
     sessionRepository = SessionRepository(
       database,
       exerciseRepository: exerciseRepository,
     );
     controller = StatisticController(
+      learningBankRepository: LearningBankRepository(database),
       sessionRepository: sessionRepository,
       exerciseHistoryRepository: ExerciseHistoryRepository(database),
     );
@@ -36,9 +41,7 @@ void main() {
   tearDown(() => testDatabase.dispose());
 
   Future<WordExercise> createWordExercise() async {
-    final exerciseId = await exerciseRepository.createWordExercise(
-      await testDatabase.insertContent(),
-    );
+    final exerciseId = await bank.addExercise('word');
     return await exerciseRepository.getById(exerciseId) as WordExercise;
   }
 
@@ -47,6 +50,8 @@ void main() {
       exercises: [exercise],
       sessionType: SessionType.wordSession,
       config: SRSConfig(),
+      bankId: bank.bankId,
+      commitUid: bank.root,
     );
   }
 
@@ -57,15 +62,11 @@ void main() {
 
       final unfinished = createSession(exercise);
       unfinished.beginSession(startedAt);
-      unfinished.intermediateResult.id = SessionResultId(
-        await sessionRepository.save(unfinished),
-      );
+      unfinished.intermediateResult.id = await sessionRepository.save(unfinished);
 
       final completed = createSession(exercise);
       completed.beginSession(startedAt.add(const Duration(hours: 1)));
-      completed.intermediateResult.id = SessionResultId(
-        await sessionRepository.save(completed),
-      );
+      completed.intermediateResult.id = await sessionRepository.save(completed);
       completed.addTimeSpent(const Duration(minutes: 3));
       completed.endSession(startedAt.add(const Duration(hours: 1, minutes: 3)));
       await sessionRepository.completeSession(completed);
@@ -84,15 +85,13 @@ void main() {
 
       final first = createSession(await createWordExercise());
       first.beginSession(dayStart.subtract(const Duration(minutes: 5)));
-      first.intermediateResult.id = SessionResultId(await sessionRepository.save(first));
+      first.intermediateResult.id = await sessionRepository.save(first);
       first.endSession(dayStart.add(const Duration(minutes: 5)));
       await sessionRepository.completeSession(first);
 
       final second = createSession(await createWordExercise());
       second.beginSession(dayEnd.subtract(const Duration(minutes: 5)));
-      second.intermediateResult.id = SessionResultId(
-        await sessionRepository.save(second),
-      );
+      second.intermediateResult.id = await sessionRepository.save(second);
       second.endSession(dayEnd.add(const Duration(minutes: 5)));
       await sessionRepository.completeSession(second);
 
@@ -118,9 +117,7 @@ void main() {
       final answeredAt = startedAt.add(const Duration(minutes: 1));
       final session = createSession(exercise);
       session.beginSession(startedAt);
-      session.intermediateResult.id = SessionResultId(
-        await sessionRepository.save(session),
-      );
+      session.intermediateResult.id = await sessionRepository.save(session);
       final answeredExercise = session.currentExercise;
 
       session.submitAnswer(

@@ -40,6 +40,23 @@ final class PersistenceTestDatabase {
     }
   }
 
+  /// Creates a database using only the v0.3 target schema.
+  static Future<PersistenceTestDatabase> createTarget() async {
+    final db = await create(migrate: false);
+    try {
+      final schema = await File('docs/architecture/database_schema_v0.3.sql').readAsString();
+      await db.database.writeTransaction((tx) async {
+        for (final statement in schema.split(';')) {
+          if (statement.trim().isNotEmpty) await tx.execute(statement);
+        }
+      });
+      return db;
+    } on Object {
+      await db.dispose();
+      rethrow;
+    }
+  }
+
   /// Reopens the same database file to exercise persisted state and setup.
   Future<void> reopen({bool migrate = true}) async {
     await database.close();

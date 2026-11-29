@@ -1,4 +1,3 @@
-import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/answer/exercise_answer.dart';
 import 'package:psitta/domain/exercise/sentence_exercise.dart';
 import 'package:psitta/domain/exercise/word_exercise.dart';
@@ -6,23 +5,26 @@ import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/domain/srs/srs_config.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
-import 'package:psitta/infrastructure/persistence/repositories/sentence_group_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import 'support/persistence_test_database.dart';
+import 'support/bank_fixture.dart';
 import '../../support/srs_state_fixtures.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository exerciseRepository;
   late SessionRepository repository;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     exerciseRepository = ExerciseRepository(database);
     repository = SessionRepository(database, exerciseRepository: exerciseRepository);
   });
@@ -30,8 +32,7 @@ void main() {
   tearDown(() => testDatabase.dispose());
 
   Future<WordExercise> createWordExercise() async {
-    final contentId = await testDatabase.insertContent();
-    final exerciseId = await exerciseRepository.createWordExercise(contentId);
+    final exerciseId = await bank.addExercise('word');
     return await exerciseRepository.getById(exerciseId) as WordExercise;
   }
 
@@ -40,6 +41,8 @@ void main() {
       exercises: [exercise],
       sessionType: SessionType.wordSession,
       config: SRSConfig(),
+      bankId: bank.bankId,
+      commitUid: bank.root,
     );
   }
 
@@ -51,11 +54,11 @@ void main() {
 
       session.beginSession(startedAt);
       final sessionId = await repository.save(session);
-      session.intermediateResult.id = SessionResultId(sessionId);
+      session.intermediateResult.id = sessionId;
 
       final activeResults = await repository.getAllActiveSessionResult();
       expect(activeResults, hasLength(1));
-      expect(activeResults.single.id, SessionResultId(sessionId));
+      expect(activeResults.single.id, sessionId);
       expect(activeResults.single.sessionType, SessionType.wordSession);
       expect(activeResults.single.startedAt?.toUtc(), startedAt);
       expect(activeResults.single.endAt, isNull);
@@ -104,6 +107,8 @@ void main() {
         exercises: exercises,
         sessionType: SessionType.wordSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       session.beginSession(now);
       final sessionId = await repository.save(session);
@@ -127,7 +132,7 @@ void main() {
       final answeredAt = startedAt.add(const Duration(minutes: 2));
 
       session.beginSession(startedAt);
-      session.intermediateResult.id = SessionResultId(await repository.save(session));
+      session.intermediateResult.id = await repository.save(session);
       final answeredExercise = session.currentExercise;
       session.submitAnswer(
         SubmittedExerciseAnswer(grade: Grade.again, answeredAt: answeredAt),
@@ -137,7 +142,7 @@ void main() {
       await repository.saveAnswerProgress(session, answeredExercise);
 
       expect(answeredExercise.newHistoryEntry, isEmpty);
-      final persistedExercise = await exerciseRepository.getById(exercise.id.value);
+      final persistedExercise = await exerciseRepository.getById(exercise.id);
       expect(persistedExercise, isA<WordExercise>());
       expect(persistedExercise!.status, ExerciseStatus.toReview);
       expect(persistedExercise.srsState.lastReview?.toUtc(), answeredAt);
@@ -145,7 +150,7 @@ void main() {
 
       final history = await ExerciseHistoryRepository(
         database,
-      ).getList(exerciseId: exercise.id.value);
+      ).getList(exerciseId: exercise.id);
       expect(history, hasLength(1));
       expect(history.single.exerciseId, exercise.id);
       expect(history.single.grade, Grade.again);
@@ -178,7 +183,7 @@ void main() {
       final endedAt = answeredAt.add(const Duration(seconds: 5));
 
       session.beginSession(startedAt);
-      session.intermediateResult.id = SessionResultId(await repository.save(session));
+      session.intermediateResult.id = await repository.save(session);
       final answeredExercise = session.currentExercise;
       session.submitAnswer(
         SubmittedExerciseAnswer(grade: Grade.easy, answeredAt: answeredAt),
@@ -199,23 +204,13 @@ void main() {
       expect(results.single.numberOfUniqueExercisesCompleted, 1);
       expect(results.single.getNumberOfAnswersByStatus(ExerciseStatus.newExercise), 1);
       expect(
-        await ExerciseHistoryRepository(database).getList(exerciseId: exercise.id.value),
+        await ExerciseHistoryRepository(database).getList(exerciseId: exercise.id),
         hasLength(1),
       );
     });
 
     test('restores sentence training status and remaining count', () async {
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final groupId = await sentenceGroupRepository.createGroup();
-      await sentenceGroupRepository.createInstance(
-        groupId,
-        await testDatabase.insertContent(),
-      );
-      await sentenceGroupRepository.createInstance(
-        groupId,
-        await testDatabase.insertContent(),
-      );
-      final exerciseId = await exerciseRepository.createSentenceExercise(groupId, 2);
+      final exerciseId = await bank.addExercise('sentence', trainingCountMax: 2, sentenceCount: 2);
       final exercise = await exerciseRepository.getById(exerciseId) as SentenceExercise;
       exercise.status = ExerciseStatus.consolidating;
       exercise.trainingCount = 1;
@@ -223,22 +218,24 @@ void main() {
         exercises: [exercise],
         sessionType: SessionType.sentenceSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       final startedAt = DateTime.utc(2026, 9, 5, 11);
 
       session.beginSession(startedAt);
-      session.intermediateResult.id = SessionResultId(await repository.save(session));
+      session.intermediateResult.id = await repository.save(session);
 
       final activeResult = (await repository.getAllActiveSessionResult()).single;
       final restored = await repository.getActiveSession(activeResult, SRSConfig());
       final resume = restored.getResumeList().single;
-      expect(resume.exerciseId, ExerciseProgressId(exerciseId));
+      expect(resume.exerciseId, exerciseId);
       expect(resume.status, ExerciseStatus.consolidating);
       expect(resume.trainingCount, 1);
 
       restored.resumeSession(startedAt.add(const Duration(minutes: 3)));
       final restoredExercise = restored.currentExercise as SentenceExercise;
-      expect(restoredExercise.groupId, groupId);
+      expect(restoredExercise.groupId, exercise.groupId);
       expect(restoredExercise.trainingCountMax, 2);
       expect(restoredExercise.trainingCount, 1);
       expect(restoredExercise.sentences.sentences, hasLength(2));
@@ -251,7 +248,7 @@ void main() {
       final endedAt = startedAt.add(const Duration(minutes: 4));
 
       session.beginSession(startedAt);
-      session.intermediateResult.id = SessionResultId(await repository.save(session));
+      session.intermediateResult.id = await repository.save(session);
       session.addTimeSpent(const Duration(minutes: 4));
       session.endSession(endedAt);
 
@@ -271,7 +268,7 @@ void main() {
       final startedAt = DateTime.utc(2026, 9, 5, 12);
 
       session.beginSession(startedAt);
-      session.intermediateResult.id = SessionResultId(await repository.save(session));
+      session.intermediateResult.id = await repository.save(session);
       exercise.status = ExerciseStatus.learning;
       exercise.srsState = learningSrsState(
         exerciseId: exercise.id.value,
@@ -320,7 +317,7 @@ void main() {
       for (final startedAt in starts) {
         final session = createWordSession(exercise);
         session.beginSession(startedAt);
-        session.intermediateResult.id = SessionResultId(await repository.save(session));
+        session.intermediateResult.id = await repository.save(session);
         session.endSession(startedAt.add(const Duration(minutes: 1)));
         await repository.completeSession(session);
       }
@@ -344,10 +341,10 @@ void main() {
       final startedAt = DateTime.utc(2026, 9, 5, 10);
 
       active.beginSession(startedAt);
-      active.intermediateResult.id = SessionResultId(await repository.save(active));
+      active.intermediateResult.id = await repository.save(active);
 
       completed.beginSession(startedAt.add(const Duration(hours: 1)));
-      completed.intermediateResult.id = SessionResultId(await repository.save(completed));
+      completed.intermediateResult.id = await repository.save(completed);
       completed.endSession(startedAt.add(const Duration(hours: 1, minutes: 5)));
       await repository.completeSession(completed);
 
@@ -365,9 +362,9 @@ void main() {
       final second = createWordSession(secondExercise);
 
       first.beginSession(startedAt);
-      first.intermediateResult.id = SessionResultId(await repository.save(first));
+      first.intermediateResult.id = await repository.save(first);
       second.beginSession(startedAt.add(const Duration(minutes: 1)));
-      second.intermediateResult.id = SessionResultId(await repository.save(second));
+      second.intermediateResult.id = await repository.save(second);
 
       final activeSessions = await repository.getAllActiveSessionResult();
 
