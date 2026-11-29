@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_state.dart';
 import 'package:psitta/infrastructure/persistence/mappers/bank_reference_mapper.dart';
@@ -15,15 +16,15 @@ class ContentMapper {
 
   static Content fromBankChange({
     required BankChange change,
-    required BankState state,
+    BankState? state,
     required Map<String, Media> mediaBySha,
   }) {
     if (change.changeType != 'add content') {
       throw ArgumentError('Expected a content definition');
     }
     final id = change.payload['content_id'] as int;
-    final ref = BankReferenceMapper.content(state, id);
-    if (ref.value != change.ref.value) {
+    final ref = ContentId(change.ref.value);
+    if (state != null && BankReferenceMapper.content(state, id) != ref) {
       throw ArgumentError('Content definition is not active');
     }
     final fields = <Field>[];

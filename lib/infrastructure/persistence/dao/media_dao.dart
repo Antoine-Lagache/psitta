@@ -57,27 +57,22 @@ class MediaDao {
   }
 
   Future<MediaPersistence?> getBySHA256(String sha256) {
-    return database.readTransaction((txn) async {
-      final mediaRows = await txn.getAll(
-        '''
-        SELECT
-          id,
-          path,
-          mime_type,
-          size,
-          sha256
-        FROM media
-        WHERE sha256 = ?
-        ''',
-        [sha256],
-      );
+    return database.readTransaction((txn) => getBySHA256InTransaction(txn, sha256));
+  }
 
-      if (mediaRows.isEmpty) {
-        return null;
-      }
-
-      return MediaPersistence.fromRow(mediaRows.first);
-    });
+  Future<MediaPersistence?> getBySHA256InTransaction(
+    sqlite.SqliteReadContext txn,
+    String sha256,
+  ) async {
+    final mediaRows = await txn.getAll(
+      '''
+      SELECT id, path, mime_type, size, sha256
+      FROM media
+      WHERE sha256 = ?
+      ''',
+      [sha256],
+    );
+    return mediaRows.isEmpty ? null : MediaPersistence.fromRow(mediaRows.single);
   }
 
   Future<void> update(MediaPersistence media) {
