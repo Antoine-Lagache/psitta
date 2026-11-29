@@ -5,11 +5,13 @@ import 'package:psitta/application/models/content/content.dart';
 import 'package:psitta/application/models/content/field.dart';
 import 'package:psitta/application/models/content/field_definition.dart';
 import 'package:psitta/application/models/content/field_value.dart';
-import 'package:psitta/domain/exercise/sentence_exercise.dart';
-import 'package:psitta/domain/exercise/word_exercise.dart';
+import 'package:psitta/domain/identity/entity_id.dart';
+import 'package:psitta/infrastructure/persistence/dao/exercise_dao.dart';
+import 'package:psitta/infrastructure/persistence/mappers/exercise/word_exercise_mapper.dart';
+import 'package:psitta/infrastructure/persistence/release/bundled_bank_builder.dart';
+import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
 import 'package:psitta/infrastructure/persistence/development/development_data_seeder.dart';
 import 'package:psitta/infrastructure/persistence/repositories/content_repository.dart';
-import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/media_repository.dart';
 import 'package:psitta/ui/presentation/content/field_renderer.dart';
 import 'package:psitta/ui/presentation/content/media_resolver.dart';
@@ -47,7 +49,7 @@ void main() {
 
   test('does not modify a database that already contains an exercise', () async {
     final contentId = await testDatabase.insertContent();
-    await ExerciseRepository(database).createWordExercise(contentId);
+    await ExerciseDao(database).insert(WordExerciseMapper.newWordExercise(contentId));
 
     expect(await seeder.seedIfEmpty(), isFalse);
     expect(await testDatabase.countRows('exercise'), 1);
@@ -78,16 +80,28 @@ void main() {
   test('creates renderable text, HTML, image, and audio values', () async {
     await seeder.seedIfEmpty();
 
-    final exerciseRepository = ExerciseRepository(database);
-    final wordExercises = await exerciseRepository.getNewExercises(10, 'word');
-    final sentenceExercises = await exerciseRepository.getNewExercises(10, 'sentence');
-    final contents = await _loadWordContents(
-      database,
-      wordExercises.cast<WordExercise>(),
+    final root = await BundledBankBuilder().build(database);
+    final changes = await database.readTransaction(
+      (tx) => BankChangeDao().getByCommit(tx, root),
     );
-
+    final wordExercises = changes.where(
+      (change) => change.changeType == 'add exercise' &&
+          change.payload['exercise_type'] == 'word',
+    );
+    final sentenceExercises = changes.where(
+      (change) => change.changeType == 'add exercise' &&
+          change.payload['exercise_type'] == 'sentence',
+    );
+    final contentIds = wordExercises.map((change) => change.payload['content_id']).toSet();
+    final repository = ContentRepository(database);
+    final contents = [
+      for (final change in changes)
+        if (change.changeType == 'add content' &&
+            contentIds.contains(change.payload['content_id']))
+          (await repository.getById(ContentId(change.ref.value)))!,
+    ];
     expect(wordExercises, hasLength(3));
-    expect(sentenceExercises.single, isA<SentenceExercise>());
+    expect(sentenceExercises, hasLength(1));
     expect(
       _textValues(contents).any((value) => value.contains('characters: < > &')),
       isTrue,
@@ -99,18 +113,6 @@ void main() {
     await _expectMediaFilesExist(contents);
     await _expectFieldsRender(database, contents);
   });
-}
-
-Future<List<Content>> _loadWordContents(
-  sqlite.SqliteDatabase database,
-  Iterable<WordExercise> exercises,
-) async {
-  final repository = ContentRepository(database);
-  final contents = <Content>[];
-  for (final exercise in exercises) {
-    contents.add((await repository.getById(exercise.contentId))!);
-  }
-  return contents;
 }
 
 Iterable<Field> _fieldsOfType(Iterable<Content> contents, FieldValueType valueType) {

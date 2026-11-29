@@ -70,6 +70,7 @@ class ExerciseRepository {
     LearningBankId bankId,
     BankState state, {
     ExerciseResume? resume,
+    ExerciseStatus? initialStatus,
   }) async {
     final progress = await _progress.getById(tx, id);
     if (progress == null || progress.bankId != bankId) {
@@ -81,7 +82,7 @@ class ExerciseRepository {
     final change = await _requireChange(tx, progress.exerciseId);
     final srs = await _srs.getById(tx, id);
     if (srs == null) throw StateError('Missing SRS state for progression $id');
-    final status = resume?.status ??
+    final status = resume?.status ?? initialStatus ??
         (await _bankHistory.hasHistory(tx, id)
             ? ExerciseStatus.toReview
             : ExerciseStatus.newExercise);
@@ -192,7 +193,7 @@ class ExerciseRepository {
       final ids = await _srs.getNewExercises(tx, bankId, count, type);
       final state = await _stateForBank(tx, bankId);
       return [
-        for (final id in ids) await getByIdInTransaction(tx, id, bankId, state),
+        for (final id in ids) await getByIdInTransaction(tx, id, bankId, state, initialStatus: ExerciseStatus.newExercise),
       ];
     });
   }

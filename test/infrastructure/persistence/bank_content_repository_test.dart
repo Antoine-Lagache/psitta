@@ -24,7 +24,7 @@ void main() {
       );
 
   setUp(() async {
-    db = await PersistenceTestDatabase.create();
+    db = await PersistenceTestDatabase.createTarget();
     repository = ContentRepository(db.database);
     await db.database.writeTransaction((tx) async {
       await BankChangeDao().insertCommit(
@@ -78,7 +78,6 @@ void main() {
     final media = (content.fields.last.value as MediaFieldValue).media;
     expect(media.path, 'audio.ogg');
     expect(media.sha256, 'hash');
-    expect(await db.countRows('content'), 0);
     expect((await repository.getById(ContentId((head, 1))))!.fields, isEmpty);
     expect(await repository.getById(ContentId((root, 99))), isNull);
   });

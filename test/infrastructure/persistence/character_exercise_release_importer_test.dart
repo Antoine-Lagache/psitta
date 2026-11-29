@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
+import 'package:psitta/infrastructure/persistence/dao/exercise_dao.dart';
+import 'package:psitta/infrastructure/persistence/mappers/exercise/character_exercise_mapper.dart';
 import 'package:psitta/infrastructure/persistence/release/character_exercise_release_importer.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
@@ -20,9 +21,7 @@ void main() {
 
   test('adds the kana release once while preserving existing exercises', () async {
     final existingContentId = await testDatabase.insertContent();
-    final existingExerciseId = await ExerciseRepository(
-      database,
-    ).createCharacterExercise(existingContentId);
+    final existingExerciseId = await ExerciseDao(database).insert(CharacterExerciseMapper.newCharacterExercise(existingContentId));
 
     Future<bool> importRelease() => CharacterExerciseReleaseImporter(
       database,
