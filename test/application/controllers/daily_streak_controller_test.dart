@@ -1,5 +1,5 @@
 import 'package:psitta/application/controllers/daily_streak_controller.dart';
-import 'package:psitta/infrastructure/persistence/dao/app_setting_dao.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 import 'package:test/test.dart';
 
 import '../../infrastructure/persistence/support/persistence_test_database.dart';
@@ -10,7 +10,7 @@ void main() {
 
   setUp(() async {
     testDatabase = await PersistenceTestDatabase.create();
-    streak = DailyStreakController(AppSettingDao(testDatabase.database));
+    streak = DailyStreakController(AppSettingRepository(testDatabase.database));
   });
 
   tearDown(() => testDatabase.dispose());

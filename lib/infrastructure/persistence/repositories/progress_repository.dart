@@ -17,7 +17,7 @@ class ProgressRepository {
       await SentenceInstanceProgressDao().resetAll(tx);
       await BankExerciseHistoryDao().deleteAllEntries(tx);
       await BankSessionResultDao().deleteAll(tx);
-      await AppSettingDao(database).resetStreak(tx);
+      await AppSettingDao().resetStreak(tx);
     });
   }
 }

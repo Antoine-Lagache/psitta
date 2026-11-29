@@ -1,4 +1,4 @@
-import 'package:psitta/infrastructure/persistence/dao/app_setting_dao.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 
 class DailyStreakController {
   static const _countKey = 'statistics.daily_streak.count';
@@ -6,7 +6,7 @@ class DailyStreakController {
   static const _offsetKey = 'statistics.daily_streak.utc_offset_minutes';
   static const _instantKey = 'statistics.daily_streak.last_activity_utc';
 
-  final AppSettingDao _settings;
+  final AppSettingRepository _settings;
 
   DailyStreakController(this._settings);
 
