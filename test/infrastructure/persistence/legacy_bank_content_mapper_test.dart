@@ -51,7 +51,7 @@ void main() {
           sourceLanguage: 'en',
           targetLanguage: 'ja',
           name: 'Japanese',
-        description: 'Japanese',
+          description: 'Japanese',
           defaultSettings: settings,
         );
         expect(root.commit.uid, uid);
@@ -84,7 +84,7 @@ void main() {
         sourceLanguage: 'en',
         targetLanguage: 'ja',
         name: 'Japanese',
-          description: 'Japanese',
+        description: 'Japanese',
         defaultSettings: {'limit': 4},
       );
       await BankChangeDao().insertCommit(tx, commit: root.commit, changes: root.changes);

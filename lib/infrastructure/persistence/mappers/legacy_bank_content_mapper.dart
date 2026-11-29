@@ -48,7 +48,7 @@ final class LegacyBankContentMapper {
           'source_language': sourceLanguage,
           'target_language': targetLanguage,
           'name': name,
-          if (description != null) 'description': description,
+          'description': ?description,
         },
       ),
       for (final key in defaultSettings.keys.toList()..sort())

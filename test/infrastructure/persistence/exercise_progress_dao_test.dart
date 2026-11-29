@@ -30,7 +30,11 @@ void main() {
             ref: BankChangeRef(commitUid: uid, changeId: 0),
             previousChangeRef: null,
             changeType: 'add learning bank',
-            payload: const {'source_language': 'en', 'target_language': 'ja', 'name': 'Test'},
+            payload: const {
+              'source_language': 'en',
+              'target_language': 'ja',
+              'name': 'Test',
+            },
           ),
           BankChange(
             ref: BankChangeRef(commitUid: uid, changeId: 1),
