@@ -8,7 +8,8 @@ void main() {
   group('Exercise training', () {
     test('the shared consolidation phase does not update FSRS and counts successes', () {
       final exercise = CharacterExercise(
-        contentId: 1,
+        contentId: ContentId((CommitUid('test'), 1)),
+        exerciseId: ExerciseId((CommitUid('test'), 2)),
         id: ExerciseProgressId(1),
         status: ExerciseStatus.consolidating,
         srsState: SRSState(exerciseId: ExerciseProgressId(1)),
@@ -40,7 +41,8 @@ void main() {
 
     test('word exercises cannot configure additional training', () {
       final exercise = WordExercise(
-        contentId: 1,
+        contentId: ContentId((CommitUid('test'), 1)),
+        exerciseId: ExerciseId((CommitUid('test'), 2)),
         id: ExerciseProgressId(1),
         status: ExerciseStatus.newExercise,
         srsState: SRSState(exerciseId: ExerciseProgressId(1)),

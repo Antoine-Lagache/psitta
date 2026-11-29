@@ -72,23 +72,23 @@ void main() {
   tearDown(() => db.dispose());
 
   test('loads exact content and local media without legacy content rows', () async {
-    final content = (await repository.getByEditorialId(id))!;
-    expect(content.editorialId, id);
+    final content = (await repository.getById(id))!;
+    expect(content.id, id);
     expect((content.fields.first.value as TextFieldValue).value, '<b>question</b>');
     final media = (content.fields.last.value as MediaFieldValue).media;
     expect(media.path, 'audio.ogg');
     expect(media.sha256, 'hash');
     expect(await db.countRows('content'), 0);
-    expect((await repository.getByEditorialId(ContentId((head, 1))))!.fields, isEmpty);
-    expect(await repository.getByEditorialId(ContentId((root, 99))), isNull);
+    expect((await repository.getById(ContentId((head, 1))))!.fields, isEmpty);
+    expect(await repository.getById(ContentId((root, 99))), isNull);
   });
 
   test('rejects references to other entity types and missing media', () async {
     await expectLater(
-      repository.getByEditorialId(ContentId((root, 0))),
+      repository.getById(ContentId((root, 0))),
       throwsStateError,
     );
     await db.database.execute('DELETE FROM media');
-    await expectLater(repository.getByEditorialId(id), throwsStateError);
+    await expectLater(repository.getById(id), throwsStateError);
   });
 }

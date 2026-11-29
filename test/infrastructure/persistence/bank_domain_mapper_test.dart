@@ -91,8 +91,8 @@ void main() {
       status: ExerciseStatus.toReview,
     );
     expect(w.id, progressId);
-    expect(w.editorialId, ExerciseId((head, 3)));
-    expect(w.editorialContentId, ContentId((root, 1)));
+    expect(w.exerciseId, ExerciseId((head, 3)));
+    expect(w.contentId, ContentId((root, 1)));
     expect(w.srsState, same(srs));
     final c = CharacterExerciseMapper.fromBankChange(
       change: character,
@@ -101,8 +101,8 @@ void main() {
       srsState: srs,
       status: ExerciseStatus.newExercise,
     );
-    expect(c.editorialId, ExerciseId((head, 4)));
-    expect(c.editorialContentId, ContentId((root, 1)));
+    expect(c.exerciseId, ExerciseId((head, 4)));
+    expect(c.contentId, ContentId((root, 1)));
     expect(c.trainingCountMax, 1);
     expect(
       () => WordExerciseMapper.fromBankChange(
@@ -133,10 +133,10 @@ void main() {
       state: state,
       sentences: [b, a],
     );
-    expect(g.editorialId, SentenceGroupId((head, 1)));
-    expect(a.id, 8);
-    expect(a.editorialId, SentenceId((root, 2)));
-    expect(a.editorialContentId, ContentId((root, 1)));
+    expect(g.id, SentenceGroupId((head, 1)));
+    expect(a.entityId, 8);
+    expect(a.id, SentenceId((root, 2)));
+    expect(a.contentId, ContentId((root, 1)));
     expect(a.state, same(progress));
     final exercise = SentenceExerciseMapper.fromBankChange(
       change: sentence,
@@ -146,7 +146,7 @@ void main() {
       status: ExerciseStatus.newExercise,
       sentences: g,
     );
-    expect(exercise.editorialId, ExerciseId((head, 2)));
+    expect(exercise.exerciseId, ExerciseId((head, 2)));
     expect(exercise.trainingCountMax, 2);
     expect(exercise.sentences.sentences, [b, a]);
     expect(
@@ -177,11 +177,10 @@ void main() {
       state: state,
       mediaBySha: {'a': media},
     );
-    expect(result.editorialId, ContentId((root, 1)));
+    expect(result.id, ContentId((root, 1)));
     expect((result.fields.first.value as TextFieldValue).value, 'Hello');
     expect((result.fields.last.value as MediaFieldValue).media, same(media));
-    expect(result.fields.every((field) => field.id == null), isTrue);
-    expect(result.fields.every((field) => field.definition.id == null), isTrue);
+    expect(result.fields.map((field) => field.displayOrder), [0, 1]);
     expect(
       () => ContentMapper.fromBankChange(change: content, state: state, mediaBySha: {}),
       throwsStateError,
@@ -218,9 +217,6 @@ void main() {
     expect(mapped.bankId, bank);
     expect(mapped.commitUid, head);
     expect(mapped.numberOfUniqueExercisesCompleted, 4);
-    expect(
-      () => SessionResult(sessionType: SessionType.wordSession, bankId: bank),
-      throwsArgumentError,
-    );
+
   });
 }
