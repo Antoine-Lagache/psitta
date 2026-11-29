@@ -15,7 +15,14 @@ void main() {
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
           id: SentenceGroupId((CommitUid('test'), 3)),
-          sentences: [SentenceInstance(id: SentenceId((CommitUid('test'), 2)), entityId: 1, contentId: ContentId((CommitUid('test'), 1)), state: sentenceState)],
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: sentenceState,
+            ),
+          ],
         ),
         trainingCountMax: 1,
         id: ExerciseProgressId(1),
@@ -54,7 +61,14 @@ void main() {
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
           id: SentenceGroupId((CommitUid('test'), 3)),
-          sentences: [SentenceInstance(id: SentenceId((CommitUid('test'), 2)), entityId: 1, contentId: ContentId((CommitUid('test'), 1)), state: sentenceState)],
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: sentenceState,
+            ),
+          ],
         ),
         trainingCountMax: 1,
         id: ExerciseProgressId(1),
@@ -85,7 +99,14 @@ void main() {
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
           id: SentenceGroupId((CommitUid('test'), 3)),
-          sentences: [SentenceInstance(id: SentenceId((CommitUid('test'), 2)), entityId: 1, contentId: ContentId((CommitUid('test'), 1)), state: SentenceState())],
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: SentenceState(),
+            ),
+          ],
         ),
         trainingCountMax: 1,
         id: ExerciseProgressId(1),
@@ -115,7 +136,14 @@ void main() {
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
           id: SentenceGroupId((CommitUid('test'), 3)),
-          sentences: [SentenceInstance(id: SentenceId((CommitUid('test'), 2)), entityId: 1, contentId: ContentId((CommitUid('test'), 1)), state: SentenceState())],
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: SentenceState(),
+            ),
+          ],
         ),
         trainingCountMax: 1,
         id: ExerciseProgressId(1),

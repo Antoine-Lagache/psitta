@@ -29,5 +29,4 @@ class ExerciseHistoryRepository {
       return entries.map(ExerciseHistoryMapper.fromBankHistory).toList();
     });
   }
-
 }

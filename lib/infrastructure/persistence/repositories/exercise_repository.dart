@@ -15,7 +15,6 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 import 'package:psitta/domain/exercise/exercise.dart';
 
-
 import 'package:psitta/infrastructure/persistence/mappers/exercise_history_mapper.dart';
 import 'package:psitta/infrastructure/persistence/mappers/exercise/sentence_exercise_mapper.dart';
 import 'package:psitta/infrastructure/persistence/mappers/exercise/character_exercise_mapper.dart';
@@ -42,10 +41,7 @@ class ExerciseRepository {
     return LearningBankRepository(database).getStateAt(tx, bank.headCommitUid);
   }
 
-  Future<BankChange> _requireChange(
-    sqlite.SqliteReadContext tx,
-    ChangeId id,
-  ) async {
+  Future<BankChange> _requireChange(sqlite.SqliteReadContext tx, ChangeId id) async {
     final change = await _bankChanges.getById(
       tx,
       BankChangeRef(commitUid: id.commitUid, changeId: id.changeId),
@@ -82,7 +78,9 @@ class ExerciseRepository {
     final change = await _requireChange(tx, progress.exerciseId);
     final srs = await _srs.getById(tx, id);
     if (srs == null) throw StateError('Missing SRS state for progression $id');
-    final status = resume?.status ?? initialStatus ??
+    final status =
+        resume?.status ??
+        initialStatus ??
         (await _bankHistory.hasHistory(tx, id)
             ? ExerciseStatus.toReview
             : ExerciseStatus.newExercise);
@@ -178,50 +176,45 @@ class ExerciseRepository {
         type,
       );
       final state = await _stateForBank(tx, bankId);
-      return [
-        for (final id in ids) await getByIdInTransaction(tx, id, bankId, state),
-      ];
+      return [for (final id in ids) await getByIdInTransaction(tx, id, bankId, state)];
     });
   }
 
-  Future<List<Exercise>> getNewExercises(
-    LearningBankId bankId,
-    int count,
-    String? type,
-  ) {
+  Future<List<Exercise>> getNewExercises(LearningBankId bankId, int count, String? type) {
     return database.readTransaction((tx) async {
       final ids = await _srs.getNewExercises(tx, bankId, count, type);
       final state = await _stateForBank(tx, bankId);
       return [
-        for (final id in ids) await getByIdInTransaction(tx, id, bankId, state, initialStatus: ExerciseStatus.newExercise),
+        for (final id in ids)
+          await getByIdInTransaction(
+            tx,
+            id,
+            bankId,
+            state,
+            initialStatus: ExerciseStatus.newExercise,
+          ),
       ];
     });
   }
 
-  Future<int> countDueExercises(
-    LearningBankId bankId,
-    DateTime now,
-    String? type,
-  ) => database.readTransaction(
-    (tx) => _srs.countDueExercises(tx, bankId, now.microsecondsSinceEpoch, type),
-  );
+  Future<int> countDueExercises(LearningBankId bankId, DateTime now, String? type) =>
+      database.readTransaction(
+        (tx) => _srs.countDueExercises(tx, bankId, now.microsecondsSinceEpoch, type),
+      );
 
   Future<int> countNewExercises(LearningBankId bankId, String? type) =>
       database.readTransaction((tx) => _srs.countNewExercises(tx, bankId, type));
 
-  Future<Map<String, ({int notStarted, int started, int mastered})>>
-  countProgressByType(LearningBankId bankId) =>
-      database.readTransaction((tx) => _srs.countProgressByType(tx, bankId));
+  Future<Map<String, ({int notStarted, int started, int mastered})>> countProgressByType(
+    LearningBankId bankId,
+  ) => database.readTransaction((tx) => _srs.countProgressByType(tx, bankId));
 
   Future<void> save(Exercise exercise) async {
     await database.writeTransaction((tx) => saveInTransaction(tx, exercise));
     exercise.newHistoryEntry.clear();
   }
 
-  Future<void> saveInTransaction(
-    sqlite.SqliteWriteContext tx,
-    Exercise exercise,
-  ) async {
+  Future<void> saveInTransaction(sqlite.SqliteWriteContext tx, Exercise exercise) async {
     final progress = await _progress.getById(tx, exercise.id);
     if (progress == null || progress.exerciseId != exercise.exerciseId) {
       throw StateError('Exercise does not match its persisted progression');
@@ -254,5 +247,4 @@ class ExerciseRepository {
       await _bankHistory.deleteAll(tx, id);
     });
   }
-
 }

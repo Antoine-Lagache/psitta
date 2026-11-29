@@ -26,5 +26,4 @@ class ExerciseHistoryMapper {
       sentenceId: entry.sentenceId,
     );
   }
-
 }

@@ -78,5 +78,4 @@ final class SentenceInstanceProgressDao {
       SET shown_count = 0, accumulated_score = 0, is_in_learning = 0
       ''');
   }
-
 }

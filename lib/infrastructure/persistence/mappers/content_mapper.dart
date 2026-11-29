@@ -75,5 +75,4 @@ class ContentMapper {
       sha256: mediaPersistence.sha256,
     );
   }
-
 }

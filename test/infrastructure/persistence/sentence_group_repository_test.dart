@@ -21,10 +21,15 @@ void main() {
 
   group('Legacy sentence group DAO', () {
     test('creates an instance with its initial sentence state', () async {
-      final groupId = await repository.insertSentenceGroup(SentenceGroupPersistence(sentenceInstances: []));
+      final groupId = await repository.insertSentenceGroup(
+        SentenceGroupPersistence(sentenceInstances: []),
+      );
       final contentId = await testDatabase.insertContent();
 
-      final instanceId = await repository.insertSentenceInstance(SentenceMapper.newInstance(contentId), groupId);
+      final instanceId = await repository.insertSentenceInstance(
+        SentenceMapper.newInstance(contentId),
+        groupId,
+      );
 
       final rows = await database.readTransaction(
         (transaction) => transaction.getAll(
@@ -51,9 +56,16 @@ void main() {
     });
 
     test('moves an instance while preserving its state', () async {
-      final sourceGroupId = await repository.insertSentenceGroup(SentenceGroupPersistence(sentenceInstances: []));
-      final targetGroupId = await repository.insertSentenceGroup(SentenceGroupPersistence(sentenceInstances: []));
-      final instanceId = await repository.insertSentenceInstance(SentenceMapper.newInstance(await testDatabase.insertContent()), sourceGroupId);
+      final sourceGroupId = await repository.insertSentenceGroup(
+        SentenceGroupPersistence(sentenceInstances: []),
+      );
+      final targetGroupId = await repository.insertSentenceGroup(
+        SentenceGroupPersistence(sentenceInstances: []),
+      );
+      final instanceId = await repository.insertSentenceInstance(
+        SentenceMapper.newInstance(await testDatabase.insertContent()),
+        sourceGroupId,
+      );
       await database.execute(
         '''
         UPDATE sentence_state
@@ -87,8 +99,13 @@ void main() {
     });
 
     test('deleting an instance cascades to its sentence state', () async {
-      final groupId = await repository.insertSentenceGroup(SentenceGroupPersistence(sentenceInstances: []));
-      final instanceId = await repository.insertSentenceInstance(SentenceMapper.newInstance(await testDatabase.insertContent()), groupId);
+      final groupId = await repository.insertSentenceGroup(
+        SentenceGroupPersistence(sentenceInstances: []),
+      );
+      final instanceId = await repository.insertSentenceInstance(
+        SentenceMapper.newInstance(await testDatabase.insertContent()),
+        groupId,
+      );
 
       await repository.deleteSentenceInstance(instanceId);
 
@@ -98,8 +115,13 @@ void main() {
     });
 
     test('deleting a group cascades to instances and sentence states', () async {
-      final groupId = await repository.insertSentenceGroup(SentenceGroupPersistence(sentenceInstances: []));
-      await repository.insertSentenceInstance(SentenceMapper.newInstance(await testDatabase.insertContent()), groupId);
+      final groupId = await repository.insertSentenceGroup(
+        SentenceGroupPersistence(sentenceInstances: []),
+      );
+      await repository.insertSentenceInstance(
+        SentenceMapper.newInstance(await testDatabase.insertContent()),
+        groupId,
+      );
 
       await repository.delete(groupId);
 
@@ -115,8 +137,13 @@ void main() {
         throwsA(anything),
       );
 
-      final groupId = await repository.insertSentenceGroup(SentenceGroupPersistence(sentenceInstances: []));
-      final instanceId = await repository.insertSentenceInstance(SentenceMapper.newInstance(contentId), groupId);
+      final groupId = await repository.insertSentenceGroup(
+        SentenceGroupPersistence(sentenceInstances: []),
+      );
+      final instanceId = await repository.insertSentenceInstance(
+        SentenceMapper.newInstance(contentId),
+        groupId,
+      );
       await expectLater(
         repository.moveSentenceInstance(instanceId, 999),
         throwsA(anything),

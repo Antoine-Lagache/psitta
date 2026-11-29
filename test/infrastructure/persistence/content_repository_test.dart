@@ -24,10 +24,7 @@ void main() {
 
   tearDown(() => testDatabase.dispose());
 
-  Future<int> createDefinition(
-    FieldValueType valueType,
-    FieldSide side,
-  ) async {
+  Future<int> createDefinition(FieldValueType valueType, FieldSide side) async {
     final id = await fieldDefinitionDao.insert(
       FieldDefinitionPersistence(valueType: valueType.name, side: side.name),
     );
@@ -88,12 +85,12 @@ void main() {
             id: null,
             fieldDefinitionId: definition,
             media: MediaPersistence(
-                id: null,
-                path: 'media/example.png',
-                mimeType: 'image/png',
-                size: 2048,
-                sha256: 'image-sha256',
-              ),
+              id: null,
+              path: 'media/example.png',
+              mimeType: 'image/png',
+              size: 2048,
+              sha256: 'image-sha256',
+            ),
             displayOrder: 0,
           ),
         ],

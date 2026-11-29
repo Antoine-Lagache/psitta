@@ -8,7 +8,6 @@ import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
-
 import 'package:psitta/utils/conversion/time_conversion.dart';
 
 /// Persists session results and resumable exercise snapshots as one aggregate.
@@ -102,10 +101,7 @@ class SessionRepository {
     });
   }
 
-  Future<void> _replaceSnapshot(
-    sqlite.SqliteWriteContext tx,
-    Session session,
-  ) async {
+  Future<void> _replaceSnapshot(sqlite.SqliteWriteContext tx, Session session) async {
     final result = session.intermediateResult;
     final id = result.id;
     if (id == null) throw ArgumentError('Session has no ID');
@@ -156,5 +152,4 @@ class SessionRepository {
       completedOnly: completedOnly,
     ),
   );
-
 }

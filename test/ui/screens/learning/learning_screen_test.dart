@@ -81,7 +81,8 @@ class _TransitionSessionController implements SessionController {
   }
 
   @override
-  Future<Content> getCurrentExerciseContent() async => Content(id: ContentId((CommitUid('test'), 1)), fields: []);
+  Future<Content> getCurrentExerciseContent() async =>
+      Content(id: ContentId((CommitUid('test'), 1)), fields: []);
 
   @override
   int get remainingExerciseCount {

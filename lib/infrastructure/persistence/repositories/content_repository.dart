@@ -20,10 +20,7 @@ class ContentRepository {
     return database.readTransaction((tx) => getByIdInTransaction(tx, id));
   }
 
-  Future<Content?> getByIdInTransaction(
-    sqlite.SqliteReadContext tx,
-    ContentId id,
-  ) async {
+  Future<Content?> getByIdInTransaction(sqlite.SqliteReadContext tx, ContentId id) async {
     final change = await BankChangeDao().getById(
       tx,
       BankChangeRef(commitUid: id.commitUid, changeId: id.changeId),
@@ -42,5 +39,4 @@ class ContentRepository {
     }
     return ContentMapper.fromBankChange(change: change, mediaBySha: mediaBySha);
   }
-
 }

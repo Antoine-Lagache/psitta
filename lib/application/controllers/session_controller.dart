@@ -226,7 +226,10 @@ class SessionController {
       now,
       exerciseType,
     );
-    final newExerciseCount = await _exerciseRepository.countNewExercises(bank.id, exerciseType);
+    final newExerciseCount = await _exerciseRepository.countNewExercises(
+      bank.id,
+      exerciseType,
+    );
 
     return SessionOverview(
       sessionType: sessionType,

@@ -38,5 +38,4 @@ class AppSettingDao {
       "DELETE FROM app_setting WHERE key LIKE 'statistics.daily_streak.%'",
     );
   }
-
 }

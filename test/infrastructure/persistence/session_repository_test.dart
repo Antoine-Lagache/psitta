@@ -210,7 +210,11 @@ void main() {
     });
 
     test('restores sentence training status and remaining count', () async {
-      final exerciseId = await bank.addExercise('sentence', trainingCountMax: 2, sentenceCount: 2);
+      final exerciseId = await bank.addExercise(
+        'sentence',
+        trainingCountMax: 2,
+        sentenceCount: 2,
+      );
       final exercise = await exerciseRepository.getById(exerciseId) as SentenceExercise;
       exercise.status = ExerciseStatus.consolidating;
       exercise.trainingCount = 1;

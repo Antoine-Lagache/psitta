@@ -35,17 +35,16 @@ void main() {
     required DateTime answeredAt,
     required ExerciseStatus status,
   }) async {
-    await database.writeTransaction((tx) => historyDao.insert(
-      tx,
-      (
+    await database.writeTransaction(
+      (tx) => historyDao.insert(tx, (
         id: null,
         exerciseId: exerciseId,
         grade: grade,
         answeredAt: answeredAt,
         status: status,
         sentenceId: null,
-      ),
-    ));
+      )),
+    );
   }
 
   group('ExerciseHistoryRepository', () {
@@ -121,10 +120,7 @@ void main() {
 
       expect(
         entries.map((entry) => entry.exerciseId),
-        orderedEquals([
-          secondExerciseId,
-          firstExerciseId,
-        ]),
+        orderedEquals([secondExerciseId, firstExerciseId]),
       );
     });
   });

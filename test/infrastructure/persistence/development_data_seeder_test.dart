@@ -85,14 +85,18 @@ void main() {
       (tx) => BankChangeDao().getByCommit(tx, root),
     );
     final wordExercises = changes.where(
-      (change) => change.changeType == 'add exercise' &&
+      (change) =>
+          change.changeType == 'add exercise' &&
           change.payload['exercise_type'] == 'word',
     );
     final sentenceExercises = changes.where(
-      (change) => change.changeType == 'add exercise' &&
+      (change) =>
+          change.changeType == 'add exercise' &&
           change.payload['exercise_type'] == 'sentence',
     );
-    final contentIds = wordExercises.map((change) => change.payload['content_id']).toSet();
+    final contentIds = wordExercises
+        .map((change) => change.payload['content_id'])
+        .toSet();
     final repository = ContentRepository(database);
     final contents = [
       for (final change in changes)

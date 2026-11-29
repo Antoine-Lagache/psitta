@@ -48,12 +48,17 @@ class Session {
           "The given SessionType must match the SessionType of the given SessionResult",
         );
       }
-      if (existingSessionResult.bankId != bankId || existingSessionResult.commitUid != commitUid) {
+      if (existingSessionResult.bankId != bankId ||
+          existingSessionResult.commitUid != commitUid) {
         throw ArgumentError('Session context does not match existing result');
       }
       _intermediateResult = existingSessionResult;
     } else {
-      _intermediateResult = SessionResult(sessionType: sessionType, bankId: bankId, commitUid: commitUid);
+      _intermediateResult = SessionResult(
+        sessionType: sessionType,
+        bankId: bankId,
+        commitUid: commitUid,
+      );
     }
   }
 

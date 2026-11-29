@@ -7,9 +7,5 @@ class Field {
   final FieldValue value;
   final int displayOrder;
 
-  Field({
-    required this.definition,
-    required this.value,
-    required this.displayOrder,
-  });
+  Field({required this.definition, required this.value, required this.displayOrder});
 }

@@ -44,7 +44,9 @@ final class PersistenceTestDatabase {
   static Future<PersistenceTestDatabase> createTarget() async {
     final db = await create(migrate: false);
     try {
-      final schema = await File('docs/architecture/database_schema_v0.3.sql').readAsString();
+      final schema = await File(
+        'docs/architecture/database_schema_v0.3.sql',
+      ).readAsString();
       await db.database.writeTransaction((tx) async {
         for (final statement in schema.split(';')) {
           if (statement.trim().isNotEmpty) await tx.execute(statement);

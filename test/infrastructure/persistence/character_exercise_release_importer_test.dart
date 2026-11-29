@@ -21,7 +21,9 @@ void main() {
 
   test('adds the kana release once while preserving existing exercises', () async {
     final existingContentId = await testDatabase.insertContent();
-    final existingExerciseId = await ExerciseDao(database).insert(CharacterExerciseMapper.newCharacterExercise(existingContentId));
+    final existingExerciseId = await ExerciseDao(
+      database,
+    ).insert(CharacterExerciseMapper.newCharacterExercise(existingContentId));
 
     Future<bool> importRelease() => CharacterExerciseReleaseImporter(
       database,

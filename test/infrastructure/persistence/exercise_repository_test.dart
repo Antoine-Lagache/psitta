@@ -46,7 +46,6 @@ void main() {
     });
 
     test('reconstructs a word exercise from its progression', () async {
-
       final exerciseId = await bank.addExercise('word');
 
       expect(exerciseId.value, greaterThan(0));
@@ -99,7 +98,14 @@ void main() {
       expect(exercises.single.id, id);
       expect(exercises.single.status, ExerciseStatus.newExercise);
       expect(await repository.countNewExercises(bank.bankId, 'word'), 1);
-      expect(await repository.countDueExercises(bank.bankId, DateTime.utc(2026, 9, 18), 'word'), 0);
+      expect(
+        await repository.countDueExercises(
+          bank.bankId,
+          DateTime.utc(2026, 9, 18),
+          'word',
+        ),
+        0,
+      );
     });
 
     test('getDueExercises returns due exercises', () async {
@@ -112,7 +118,10 @@ void main() {
         interval: const Duration(days: 1),
       );
       await repository.save(exercise);
-      expect((await repository.getDueExercises(bank.bankId, now, 10, 'word')).single.id, id);
+      expect(
+        (await repository.getDueExercises(bank.bankId, now, 10, 'word')).single.id,
+        id,
+      );
     });
 
     test('countNewExercises counts exercises with no FSRS review by type', () async {
@@ -141,7 +150,6 @@ void main() {
     });
 
     test('countProgressByType classifies each exercise type independently', () async {
-
       await bank.addExercise('word');
       final wordStartedId = await bank.addExercise('word');
       final sentenceId = await bank.addExercise('sentence', trainingCountMax: 1);
@@ -206,7 +214,6 @@ void main() {
     });
 
     test('save round-trips every FSRS card field', () async {
-
       final exerciseId = await bank.addExercise('word');
       final exercise = await repository.getById(exerciseId);
       final reviewedAt = DateTime.utc(2026, 9, 4, 12, 30, 15, 250);
@@ -289,7 +296,6 @@ void main() {
     });
 
     test('resetProgress removes history and restores initial word state', () async {
-
       final exerciseId = await bank.addExercise('word');
 
       final exercise = await repository.getById(exerciseId);

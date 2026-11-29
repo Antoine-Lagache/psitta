@@ -83,10 +83,7 @@ void main() {
   });
 
   test('rejects references to other entity types and missing media', () async {
-    await expectLater(
-      repository.getById(ContentId((root, 0))),
-      throwsStateError,
-    );
+    await expectLater(repository.getById(ContentId((root, 0))), throwsStateError);
     await db.database.execute('DELETE FROM media');
     await expectLater(repository.getById(id), throwsStateError);
   });

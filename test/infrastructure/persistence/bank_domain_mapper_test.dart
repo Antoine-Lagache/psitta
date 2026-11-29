@@ -217,6 +217,5 @@ void main() {
     expect(mapped.bankId, bank);
     expect(mapped.commitUid, head);
     expect(mapped.numberOfUniqueExercisesCompleted, 4);
-
   });
 }

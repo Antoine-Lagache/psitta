@@ -35,13 +35,12 @@ final class BankFixture {
     });
   }
 
-  BankChange _change(int id, String type, Map<String, Object?> payload) =>
-      BankChange(
-        ref: BankChangeRef(commitUid: root, changeId: id),
-        previousChangeRef: null,
-        changeType: type,
-        payload: payload,
-      );
+  BankChange _change(int id, String type, Map<String, Object?> payload) => BankChange(
+    ref: BankChangeRef(commitUid: root, changeId: id),
+    previousChangeRef: null,
+    changeType: type,
+    payload: payload,
+  );
 
   Future<ExerciseProgressId> addExercise(
     String type, {
@@ -51,10 +50,7 @@ final class BankFixture {
     return database.writeTransaction((tx) async {
       final changes = <BankChange>[];
       final content = _nextId++;
-      changes.add(_change(content, 'add content', {
-        'content_id': content,
-        'fields': [],
-      }));
+      changes.add(_change(content, 'add content', {'content_id': content, 'fields': []}));
       final payload = <String, Object?>{
         'exercise_type': type,
         'training_count_max': trainingCountMax,
@@ -64,16 +60,20 @@ final class BankFixture {
         for (var i = 0; i < sentenceCount; i++) {
           final sentence = _nextId++;
           sentences.add(sentence);
-          changes.add(_change(sentence, 'add sentence', {
-            'sentence_id': sentence,
-            'content_id': content,
-          }));
+          changes.add(
+            _change(sentence, 'add sentence', {
+              'sentence_id': sentence,
+              'content_id': content,
+            }),
+          );
         }
         final group = _nextId++;
-        changes.add(_change(group, 'add sentence group', {
-          'sentence_group_id': group,
-          'sentence_ids': sentences,
-        }));
+        changes.add(
+          _change(group, 'add sentence group', {
+            'sentence_group_id': group,
+            'sentence_ids': sentences,
+          }),
+        );
         payload['sentence_group_id'] = group;
       } else {
         payload['content_id'] = content;
