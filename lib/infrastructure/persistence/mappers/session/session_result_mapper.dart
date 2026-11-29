@@ -24,7 +24,11 @@ class SessionResultMapper {
     );
   }
 
-  static SessionResult toDomain(SessionResultPersistence persistence) {
+  static SessionResult toDomain(
+    SessionResultPersistence persistence, {
+    LearningBankId? bankId,
+    CommitUid? commitUid,
+  }) {
     final numberOfAnswersByStatus = List<int>.filled(ExerciseStatus.values.length, 0);
     for (final statusCount in persistence.statusCounts) {
       // Persisted status codes currently double as list indices.
@@ -33,6 +37,8 @@ class SessionResultMapper {
 
     return SessionResult(
         id: persistence.id == null ? null : SessionResultId(persistence.id!),
+        bankId: bankId,
+        commitUid: commitUid,
         sessionType: SessionType.fromCode(persistence.sessionTypeIndex),
         totalTimeSpent: safeToDuration(persistence.totalTimeSpent),
       )

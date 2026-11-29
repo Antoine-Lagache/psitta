@@ -4,15 +4,9 @@ import 'package:psitta/infrastructure/persistence/mappers/session/session_result
 import 'package:psitta/infrastructure/persistence/models/session_result/session_result_persistence.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
-typedef BankSessionResult = ({
-  LearningBankId bankId,
-  CommitUid commitUid,
-  SessionResult result,
-});
-
 /// Persists session aggregates with their original bank and commit context.
 final class BankSessionResultDao {
-  Future<BankSessionResult?> getById(
+  Future<SessionResult?> getById(
     sqlite.SqliteReadContext database,
     SessionResultId id,
   ) async {
@@ -23,7 +17,7 @@ final class BankSessionResultDao {
     return _fromRow(database, rows.single);
   }
 
-  Future<BankSessionResult> _fromRow(
+  Future<SessionResult> _fromRow(
     sqlite.SqliteReadContext database,
     Map<String, Object?> row,
   ) async {
@@ -37,14 +31,14 @@ final class BankSessionResultDao {
       'SELECT * FROM session_result_status_count WHERE id_session_result = ?',
       [id.value],
     );
-    return (
+    return SessionResultMapper.toDomain(
+      SessionResultPersistence.fromRow(row, counts),
       bankId: LearningBankId(bank),
       commitUid: CommitUid(commit),
-      result: SessionResultMapper.toDomain(SessionResultPersistence.fromRow(row, counts)),
     );
   }
 
-  Future<List<BankSessionResult>> getList(
+  Future<List<SessionResult>> getList(
     sqlite.SqliteReadContext database, {
     String? startDate,
     String? endDate,
@@ -72,11 +66,14 @@ final class BankSessionResultDao {
 
   Future<SessionResultId> insert(
     sqlite.SqliteWriteContext transaction,
-    LearningBankId bankId,
-    CommitUid commitUid,
     SessionResult result,
   ) async {
     if (result.id != null) throw ArgumentError('Session already has an ID');
+    final bankId = result.bankId;
+    final commitUid = result.commitUid;
+    if (bankId == null || commitUid == null) {
+      throw ArgumentError('Session must have a bank context');
+    }
     final row = SessionResultMapper.toPersistence(result);
     final rows = await transaction.execute(
       '''
@@ -104,6 +101,12 @@ final class BankSessionResultDao {
   Future<void> update(sqlite.SqliteWriteContext transaction, SessionResult result) async {
     final id = result.id;
     if (id == null) throw ArgumentError('Session has no ID');
+    final stored = await getById(transaction, id);
+    if (stored == null ||
+        result.bankId != stored.bankId ||
+        result.commitUid != stored.commitUid) {
+      throw ArgumentError('Session bank context does not match persisted context');
+    }
     final row = SessionResultMapper.toPersistence(result);
     await transaction.execute(
       '''

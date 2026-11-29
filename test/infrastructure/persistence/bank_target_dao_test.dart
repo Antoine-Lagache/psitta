@@ -101,10 +101,14 @@ void main() {
   });
 
   test('session aggregates and resumable snapshots use target foreign keys', () async {
-    final result = SessionResult(sessionType: SessionType.wordSession);
+    final result = SessionResult(
+      sessionType: SessionType.wordSession,
+      bankId: bank,
+      commitUid: uid,
+    );
     result.startedAt = DateTime.utc(2026);
     final id = await db.database.writeTransaction((tx) async {
-      final id = await sessions.insert(tx, bank, uid, result);
+      final id = await sessions.insert(tx, result);
       await snapshots.insertAll(tx, id, [
         ExerciseResume(exerciseId: exercise, status: ExerciseStatus.newExercise),
       ]);
@@ -126,7 +130,7 @@ void main() {
     });
     await db.database.readTransaction((tx) async {
       final completed = await sessions.getList(tx, completedOnly: true);
-      expect(completed.single.result.numberOfUniqueExercisesCompleted, 1);
+      expect(completed.single.numberOfUniqueExercisesCompleted, 1);
       expect(await snapshots.getAll(tx, id), isEmpty);
     });
     await db.database.writeTransaction((tx) => sessions.delete(tx, id));
@@ -247,9 +251,11 @@ void main() {
       db.database.writeTransaction((tx) async {
         final id = await sessions.insert(
           tx,
-          bank,
-          uid,
-          SessionResult(sessionType: SessionType.wordSession),
+          SessionResult(
+            sessionType: SessionType.wordSession,
+            bankId: bank,
+            commitUid: uid,
+          ),
         );
         final resume = ExerciseResume(
           exerciseId: exercise,
