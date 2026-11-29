@@ -4,7 +4,6 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 import 'package:psitta/domain/history/exercise_history_entry.dart';
 
-import 'package:psitta/infrastructure/persistence/mappers/exercise_history_mapper.dart';
 
 import 'package:psitta/utils/conversion/time_conversion.dart';
 
@@ -20,13 +19,12 @@ class ExerciseHistoryRepository {
     DateTime? endDate,
   }) {
     return database.readTransaction((tx) async {
-      final entries = await BankExerciseHistoryDao().getList(
+      return BankExerciseHistoryDao().getList(
         tx,
         exerciseId: exerciseId,
         startDate: toIsoUtc(startDate),
         endDate: toIsoUtc(endDate),
       );
-      return entries.map(ExerciseHistoryMapper.fromBankHistory).toList();
     });
   }
 }

@@ -15,7 +15,6 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 import 'package:psitta/domain/exercise/exercise.dart';
 
-import 'package:psitta/infrastructure/persistence/mappers/exercise_history_mapper.dart';
 import 'package:psitta/infrastructure/persistence/mappers/exercise/sentence_exercise_mapper.dart';
 import 'package:psitta/infrastructure/persistence/mappers/exercise/character_exercise_mapper.dart';
 import 'package:psitta/infrastructure/persistence/mappers/sentence_mapper.dart';
@@ -245,10 +244,7 @@ class ExerciseRepository {
         );
       }
     }
-    await _bankHistory.insertAll(
-      tx,
-      exercise.newHistoryEntry.map(ExerciseHistoryMapper.toBankHistory).toList(),
-    );
+    await _bankHistory.insertAll(tx, exercise.newHistoryEntry);
   }
 
   Future<void> resetProgress(ExerciseProgressId id) {

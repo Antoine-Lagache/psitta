@@ -1,3 +1,4 @@
+import 'package:psitta/domain/history/exercise_history_entry.dart';
 import 'package:psitta/application/models/content/field_value.dart';
 import 'package:psitta/application/models/content/media.dart';
 import 'package:psitta/domain/exercise/exercise.dart';
@@ -198,7 +199,7 @@ void main() {
   });
 
   test('history round trip preserves exact sentence reference', () {
-    final entry = (
+    final entry = ExerciseHistoryEntry(
       id: ExerciseHistoryId(1),
       exerciseId: progressId,
       sentenceId: SentenceId((root, 2)),
@@ -206,9 +207,13 @@ void main() {
       answeredAt: DateTime.utc(2026),
       status: ExerciseStatus.learning,
     );
+    final row = ExerciseHistoryMapper.toPersistence(entry);
+    final restored = ExerciseHistoryMapper.toDomain(row);
+    expect(ExerciseHistoryMapper.toPersistence(restored), row);
+    expect(restored.sentenceId, entry.sentenceId);
     expect(
-      ExerciseHistoryMapper.toBankHistory(ExerciseHistoryMapper.fromBankHistory(entry)),
-      entry,
+      () => ExerciseHistoryMapper.toDomain({...row, 'sentence_change_id': null}),
+      throwsStateError,
     );
   });
 

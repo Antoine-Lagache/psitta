@@ -1,3 +1,4 @@
+import 'package:psitta/domain/history/exercise_history_entry.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/exercise/exercise_status.dart';
 import 'package:psitta/domain/srs/grade.dart';
@@ -36,7 +37,7 @@ void main() {
     required ExerciseStatus status,
   }) async {
     await database.writeTransaction(
-      (tx) => historyDao.insert(tx, (
+      (tx) => historyDao.insert(tx, ExerciseHistoryEntry(
         id: null,
         exerciseId: exerciseId,
         grade: grade,

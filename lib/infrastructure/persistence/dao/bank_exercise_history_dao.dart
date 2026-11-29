@@ -1,21 +1,11 @@
-import 'package:psitta/domain/exercise/exercise_status.dart';
+import 'package:psitta/domain/history/exercise_history_entry.dart';
+import 'package:psitta/infrastructure/persistence/mappers/exercise_history_mapper.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
-import 'package:psitta/domain/srs/grade.dart';
-import 'package:psitta/utils/conversion/time_conversion.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
-
-typedef BankHistoryEntry = ({
-  ExerciseHistoryId? id,
-  ExerciseProgressId exerciseId,
-  SentenceId? sentenceId,
-  Grade grade,
-  DateTime answeredAt,
-  ExerciseStatus status,
-});
 
 /// Persists answer events with exact editorial sentence references.
 final class BankExerciseHistoryDao {
-  Future<List<BankHistoryEntry>> getList(
+  Future<List<ExerciseHistoryEntry>> getList(
     sqlite.SqliteReadContext database, {
     ExerciseProgressId? exerciseId,
     String? startDate,
@@ -39,26 +29,10 @@ final class BankExerciseHistoryDao {
       SELECT * FROM exercise_history WHERE ${conditions.join(' AND ')}
       ORDER BY answered_at DESC, id DESC
       ''', parameters);
-    return rows.map(_fromRow).toList(growable: false);
+    return rows.map(ExerciseHistoryMapper.toDomain).toList(growable: false);
   }
 
-  static BankHistoryEntry _fromRow(Map<String, Object?> row) {
-    final uid = row['sentence_commit_uid'] as String?;
-    final change = row['sentence_change_id'] as int?;
-    if ((uid == null) != (change == null)) {
-      throw StateError('Incomplete sentence reference in history');
-    }
-    return (
-      id: ExerciseHistoryId(row['id'] as int),
-      exerciseId: ExerciseProgressId(row['exercise_progress_id'] as int),
-      sentenceId: uid == null ? null : SentenceId((CommitUid(uid), change!)),
-      grade: Grade.fromInt(row['grade'] as int),
-      answeredAt: safeParseDate(row['answered_at'] as String)!,
-      status: ExerciseStatus.fromCode(row['status'] as int),
-    );
-  }
-
-  Future<BankHistoryEntry?> getById(
+  Future<ExerciseHistoryEntry?> getById(
     sqlite.SqliteReadContext database,
     ExerciseHistoryId id,
   ) async {
@@ -66,14 +40,15 @@ final class BankExerciseHistoryDao {
       'SELECT * FROM exercise_history WHERE id = ? AND exercise_progress_id IS NOT NULL',
       [id.value],
     );
-    return rows.isEmpty ? null : _fromRow(rows.single);
+    return rows.isEmpty ? null : ExerciseHistoryMapper.toDomain(rows.single);
   }
 
   Future<ExerciseHistoryId> insert(
     sqlite.SqliteWriteContext transaction,
-    BankHistoryEntry entry,
+    ExerciseHistoryEntry entry,
   ) async {
     if (entry.id != null) throw ArgumentError('History already has an ID');
+    final row = ExerciseHistoryMapper.toPersistence(entry);
     final rows = await transaction.execute(
       '''
       INSERT INTO exercise_history (
@@ -82,12 +57,12 @@ final class BankExerciseHistoryDao {
       ) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
       ''',
       [
-        entry.exerciseId.value,
-        entry.sentenceId?.commitUid.value,
-        entry.sentenceId?.changeId,
-        entry.grade.toInt(),
-        toIsoUtc(entry.answeredAt),
-        entry.status.code,
+        row['exercise_progress_id'],
+        row['sentence_commit_uid'],
+        row['sentence_change_id'],
+        row['grade'],
+        row['answered_at'],
+        row['status'],
       ],
     );
     return ExerciseHistoryId(rows.single['id'] as int);
@@ -95,7 +70,7 @@ final class BankExerciseHistoryDao {
 
   Future<void> insertAll(
     sqlite.SqliteWriteContext transaction,
-    List<BankHistoryEntry> history,
+    List<ExerciseHistoryEntry> history,
   ) async {
     for (final entry in history) {
       await insert(transaction, entry);

@@ -1,3 +1,4 @@
+import 'package:psitta/domain/history/exercise_history_entry.dart';
 import 'dart:io';
 
 import 'package:psitta/domain/exercise/exercise_resume.dart';
@@ -78,7 +79,7 @@ void main() {
   });
 
   test('history preserves exact sentence reference and supports deletion', () async {
-    final entry = (
+    final entry = ExerciseHistoryEntry(
       id: null,
       exerciseId: exercise,
       sentenceId: SentenceId((uid, 1)),
@@ -201,7 +202,7 @@ void main() {
     final end = DateTime.utc(2026, 1, 4);
     await db.database.writeTransaction((tx) async {
       for (var day = 1; day <= 4; day++) {
-        await history.insert(tx, (
+        await history.insert(tx, ExerciseHistoryEntry(
           id: null,
           exerciseId: exercise,
           sentenceId: null,
