@@ -80,8 +80,10 @@ final class LearningBankRepository {
     final commit = await _commits.getById(tx, ref.commitUid);
     if (commit == null) throw StateError('Missing bank commit: ${ref.commitUid}');
     commit.ensureCanBeEdited();
-    final remaining = (await _changes.getByCommit(tx, ref.commitUid))
-        .where((change) => change.ref != ref);
+    final remaining = (await _changes.getByCommit(
+      tx,
+      ref.commitUid,
+    )).where((change) => change.ref != ref);
     await _validateSnapshot(tx, commit, remaining);
     await _changes.delete(tx, ref);
   }

@@ -86,7 +86,9 @@ final class BankState {
       for (final entry in links.entries) {
         for (final target in entry.value) {
           if (!active.containsKey(target)) {
-            throw ArgumentError('Missing reference ${target.runtimeType}: ${target.value} in ${entry.key.runtimeType}: ${entry.key.value}');
+            throw ArgumentError(
+              'Missing reference ${target.runtimeType}: ${target.value} in ${entry.key.runtimeType}: ${entry.key.value}',
+            );
           }
         }
       }

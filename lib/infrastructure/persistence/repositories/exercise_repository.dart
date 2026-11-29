@@ -79,9 +79,7 @@ class ExerciseRepository {
     if (srs == null) throw StateError('Missing SRS state for progression $id');
     final status =
         resume?.status ??
-        (srs.lastReview == null
-            ? ExerciseStatus.newExercise
-            : ExerciseStatus.toReview);
+        (srs.lastReview == null ? ExerciseStatus.newExercise : ExerciseStatus.toReview);
     final Exercise exercise;
     switch (change.payload['exercise_type']) {
       case 'word':

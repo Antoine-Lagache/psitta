@@ -3,7 +3,6 @@ import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/infrastructure/persistence/mappers/bank_change_mapper.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
-
 /// Stores change snapshots without resolving their editorial history.
 final class BankChangeDao {
   Future<BankChange?> getById(

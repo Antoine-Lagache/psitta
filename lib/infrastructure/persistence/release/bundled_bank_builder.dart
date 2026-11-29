@@ -48,7 +48,9 @@ final class BundledBankBuilder {
       final digest = sha256.convert(utf8.encode(serialized));
       final uid = CommitUid('psitta-root-$digest');
       final root = await map(uid);
-      await LearningBankRepository(database).insertCommit(tx, commit: root.commit, changes: root.changes);
+      await LearningBankRepository(
+        database,
+      ).insertCommit(tx, commit: root.commit, changes: root.changes);
       await LearningBankDao().insert(tx, uid);
       return uid;
     });

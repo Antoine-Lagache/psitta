@@ -32,16 +32,42 @@ void main() {
       'target_language': 'ja',
       'name': 'Test',
     });
-    final word = change(root, 1, 'add exercise', {'exercise_id': 1, 'exercise_type': 'word', 'content_id': 1, 'priority_order': 1, 'training_count_max': 0});
+    final word = change(root, 1, 'add exercise', {
+      'exercise_id': 1,
+      'exercise_type': 'word',
+      'content_id': 1,
+      'priority_order': 1,
+      'training_count_max': 0,
+    });
     final content = change(root, 2, 'add content', {'content_id': 1, 'fields': []});
-    final media = change(root, 3, 'add media', {'sha256': 'a', 'filename': 'audio.ogg', 'mime_type': 'audio/ogg', 'size': 5});
-    final removed = change(root, 4, 'add media', {'sha256': 'b', 'filename': 'audio.ogg', 'mime_type': 'audio/ogg', 'size': 5});
-    final setting = change(root, 5, 'add setting', {'profile': 'p', 'key': 'k', 'value': 1});
+    final media = change(root, 3, 'add media', {
+      'sha256': 'a',
+      'filename': 'audio.ogg',
+      'mime_type': 'audio/ogg',
+      'size': 5,
+    });
+    final removed = change(root, 4, 'add media', {
+      'sha256': 'b',
+      'filename': 'audio.ogg',
+      'mime_type': 'audio/ogg',
+      'size': 5,
+    });
+    final setting = change(root, 5, 'add setting', {
+      'profile': 'p',
+      'key': 'k',
+      'value': 1,
+    });
     final replacement = change(head, 3, 'update setting', {
       'profile': 'p',
-      'key': 'k', 'value': 1,
+      'key': 'k',
+      'value': 1,
     }, previous: setting.ref);
-    final readded = change(head, 2, 'add media', {'sha256': 'a', 'filename': 'audio.ogg', 'mime_type': 'audio/ogg', 'size': 5});
+    final readded = change(head, 2, 'add media', {
+      'sha256': 'a',
+      'filename': 'audio.ogg',
+      'mime_type': 'audio/ogg',
+      'size': 5,
+    });
     final loaded = <CommitUid>[];
     final state = await BankState.build(commits, (uid) async {
       loaded.add(uid);
@@ -70,14 +96,17 @@ void main() {
 
   test('rejects dangling references at each commit boundary', () async {
     await expectLater(
-      BankState.build([commits.first], (_) async => [
-        change(root, 0, 'add learning bank', {
-          'source_language': 'en',
-          'target_language': 'ja',
-          'name': 'Test',
-        }),
-        change(root, 1, 'add sentence', {'sentence_id': 1, 'content_id': 99}),
-      ]),
+      BankState.build(
+        [commits.first],
+        (_) async => [
+          change(root, 0, 'add learning bank', {
+            'source_language': 'en',
+            'target_language': 'ja',
+            'name': 'Test',
+          }),
+          change(root, 1, 'add sentence', {'sentence_id': 1, 'content_id': 99}),
+        ],
+      ),
       throwsArgumentError,
     );
   });
@@ -85,14 +114,17 @@ void main() {
   test('rejects a mutable ancestor', () async {
     final draft = BankCommit(uid: root, parentUid: null, isFrozen: false);
     await expectLater(
-      BankState.build([draft, commits.last], (uid) async => [
-        if (uid == root)
-          change(root, 0, 'add learning bank', {
-            'source_language': 'en',
-            'target_language': 'ja',
-            'name': 'Test',
-          }),
-      ]),
+      BankState.build(
+        [draft, commits.last],
+        (uid) async => [
+          if (uid == root)
+            change(root, 0, 'add learning bank', {
+              'source_language': 'en',
+              'target_language': 'ja',
+              'name': 'Test',
+            }),
+        ],
+      ),
       throwsArgumentError,
     );
   });
@@ -106,7 +138,13 @@ void main() {
     await expectLater(
       BankState.build([commits.first], (_) async {
         return [
-          change(root, 2, 'add exercise', {'exercise_id': 1, 'exercise_type': 'word', 'content_id': 1, 'priority_order': 1, 'training_count_max': 0}),
+          change(root, 2, 'add exercise', {
+            'exercise_id': 1,
+            'exercise_type': 'word',
+            'content_id': 1,
+            'priority_order': 1,
+            'training_count_max': 0,
+          }),
           change(root, 1, 'add content', {'content_id': 1, 'fields': []}),
         ];
       }),

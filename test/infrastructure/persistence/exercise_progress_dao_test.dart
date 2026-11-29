@@ -40,7 +40,13 @@ void main() {
             ref: BankChangeRef(commitUid: uid, changeId: 1),
             previousChangeRef: null,
             changeType: 'add exercise',
-            payload: const {'exercise_id': 1, 'exercise_type': 'word', 'content_id': 1, 'priority_order': 1, 'training_count_max': 0},
+            payload: const {
+              'exercise_id': 1,
+              'exercise_type': 'word',
+              'content_id': 1,
+              'priority_order': 1,
+              'training_count_max': 0,
+            },
           ),
           BankChange(
             ref: BankChangeRef(commitUid: uid, changeId: 2),

@@ -83,26 +83,37 @@ void main() {
   test('draft changes reject duplicate identities and frozen edits', () async {
     await db.database.writeTransaction((tx) async {
       await commits.insert(tx, BankCommit(uid: root, parentUid: null, isFrozen: false));
-      await LearningBankRepository(db.database).appendChanges(tx, root, [metadata(), setting(root, 1)]);
+      await LearningBankRepository(
+        db.database,
+      ).appendChanges(tx, root, [metadata(), setting(root, 1)]);
     });
     await expectLater(
       db.database.writeTransaction(
-        (tx) => LearningBankRepository(db.database).appendChanges(tx, root, [setting(root, 2)]),
+        (tx) => LearningBankRepository(
+          db.database,
+        ).appendChanges(tx, root, [setting(root, 2)]),
       ),
       throwsArgumentError,
     );
     await db.database.writeTransaction((tx) async {
       await LearningBankRepository(db.database).deleteChange(tx, setting(root, 1).ref);
-      await LearningBankRepository(db.database).appendChanges(tx, root, [setting(root, 1)]);
+      await LearningBankRepository(
+        db.database,
+      ).appendChanges(tx, root, [setting(root, 1)]);
       await commits.freeze(tx, root);
     });
     await expectLater(
-      db.database.writeTransaction((tx) => LearningBankRepository(db.database).deleteChange(tx, setting(root, 2).ref)),
+      db.database.writeTransaction(
+        (tx) =>
+            LearningBankRepository(db.database).deleteChange(tx, setting(root, 2).ref),
+      ),
       throwsStateError,
     );
     await expectLater(
       db.database.writeTransaction(
-        (tx) => LearningBankRepository(db.database).appendChanges(tx, root, [setting(root, 2)]),
+        (tx) => LearningBankRepository(
+          db.database,
+        ).appendChanges(tx, root, [setting(root, 2)]),
       ),
       throwsStateError,
     );
@@ -121,7 +132,9 @@ void main() {
     });
     await expectLater(
       db.database.writeTransaction(
-        (tx) => LearningBankRepository(db.database).insertCommit(tx, commit: next, changes: [setting(child, 0)]),
+        (tx) => LearningBankRepository(
+          db.database,
+        ).insertCommit(tx, commit: next, changes: [setting(child, 0)]),
       ),
       throwsArgumentError,
     );
@@ -137,7 +150,9 @@ void main() {
     );
     expect(await db.countRows('bank_change'), 2);
     await db.database.writeTransaction(
-      (tx) => LearningBankRepository(db.database).appendChanges(tx, child, [setting(child, 0, previous: original.ref)]),
+      (tx) => LearningBankRepository(
+        db.database,
+      ).appendChanges(tx, child, [setting(child, 0, previous: original.ref)]),
     );
     expect(await db.countRows('bank_change'), 3);
   });

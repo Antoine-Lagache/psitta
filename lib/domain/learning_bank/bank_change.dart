@@ -36,7 +36,7 @@ final class BankChange {
       _requiredId('source_language');
       _requiredId('target_language');
       _requiredId('name');
-      final description = this.payload['description'];
+      final description = payload['description'];
       if (description != null && description is! String) {
         throw ArgumentError('Bank description must be a string');
       }

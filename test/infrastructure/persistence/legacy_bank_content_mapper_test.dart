@@ -87,7 +87,9 @@ void main() {
         description: 'Japanese',
         defaultSettings: {'limit': 4},
       );
-      await LearningBankRepository(db.database).insertCommit(tx, commit: root.commit, changes: root.changes);
+      await LearningBankRepository(
+        db.database,
+      ).insertCommit(tx, commit: root.commit, changes: root.changes);
       expect(
         root.changes.where((change) => change.changeType == 'add exercise'),
         hasLength(3),

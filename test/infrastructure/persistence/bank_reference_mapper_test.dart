@@ -26,7 +26,13 @@ void main() {
         'target_language': 'ja',
         'name': 'Test',
       }),
-      change(root, 2, 'add exercise', {'exercise_id': 7, 'exercise_type': 'word', 'content_id': 7, 'priority_order': 7, 'training_count_max': 0}),
+      change(root, 2, 'add exercise', {
+        'exercise_id': 7,
+        'exercise_type': 'word',
+        'content_id': 7,
+        'priority_order': 7,
+        'training_count_max': 0,
+      }),
       change(root, 3, 'add content', {'content_id': 7, 'fields': []}),
       change(root, 4, 'add sentence group', {'sentence_group_id': 7, 'sentence_ids': []}),
     ];

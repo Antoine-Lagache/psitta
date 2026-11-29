@@ -53,7 +53,12 @@ void main() {
               },
             ],
           }),
-          change(root, 2, 'add media', {'sha256': 'hash', 'filename': 'audio.ogg', 'mime_type': 'audio/ogg', 'size': 5}),
+          change(root, 2, 'add media', {
+            'sha256': 'hash',
+            'filename': 'audio.ogg',
+            'mime_type': 'audio/ogg',
+            'size': 5,
+          }),
         ],
       );
       await LearningBankRepository(db.database).insertCommit(
