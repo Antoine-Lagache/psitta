@@ -184,6 +184,35 @@ class ExerciseRepository {
     });
   }
 
+  /// Selects both queues against one editorial and SQLite snapshot.
+  Future<({CommitUid commitUid, List<Exercise> exercises})> selectForSession(
+    LearningBankId bankId,
+    DateTime now, {
+    required int reviewCount,
+    required int newCount,
+    required String type,
+  }) {
+    return database.readTransaction((tx) async {
+      final state = await _stateForBank(tx, bankId);
+      final ids = [
+        ...await _srs.getDueExercises(
+          tx,
+          bankId,
+          now.microsecondsSinceEpoch,
+          reviewCount,
+          type,
+        ),
+        ...await _srs.getNewExercises(tx, bankId, newCount, type),
+      ];
+      return (
+        commitUid: state.headCommitUid,
+        exercises: [
+          for (final id in ids) await getByIdInTransaction(tx, id, bankId, state),
+        ],
+      );
+    });
+  }
+
   Future<int> countDueExercises(LearningBankId bankId, DateTime now, String? type) =>
       database.readTransaction(
         (tx) => _srs.countDueExercises(tx, bankId, now.microsecondsSinceEpoch, type),

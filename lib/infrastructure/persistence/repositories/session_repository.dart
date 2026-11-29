@@ -1,5 +1,6 @@
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_entity_identity.dart';
+import 'package:psitta/infrastructure/persistence/dao/learning_bank_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_session_result_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_session_exercise_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
@@ -29,6 +30,10 @@ class SessionRepository {
     List<ExerciseResume> resumes,
   ) async {
     final bank = result.bankId;
+    final installed = await LearningBankDao().getById(tx, bank);
+    if (installed == null || installed.headCommitUid != result.commitUid) {
+      throw StateError('Session must use the installed bank head');
+    }
     final state = await LearningBankRepository(database).getStateAt(tx, result.commitUid);
     final activeExercises = state.activeEntities.entries
         .where((entry) => entry.key is ExerciseIdentity)
@@ -114,8 +119,20 @@ class SessionRepository {
     final result = session.intermediateResult;
     final id = result.id;
     if (id == null) throw ArgumentError('Session has no ID');
-    final resumes = result.endAt == null ? session.getResumeList() : <ExerciseResume>[];
-    await _validateResumes(tx, result, resumes);
+    // The original exercise set was validated when the session was saved.
+    // In v0.3 bank activation cannot change during an active session.
+    final stored = await _bankSnapshots.getAll(tx, id);
+    final current = session.getResumeList();
+    final storedIds = stored.map((resume) => resume.exerciseId).toSet();
+    if (storedIds.length != current.length ||
+        !current.every((resume) => storedIds.contains(resume.exerciseId))) {
+      throw StateError('Cannot change the exercise set of a persisted session');
+    }
+    final bank = await LearningBankDao().getById(tx, result.bankId);
+    if (bank == null || bank.headCommitUid != result.commitUid) {
+      throw StateError('Session bank head has changed');
+    }
+    final resumes = result.endAt == null ? current : <ExerciseResume>[];
     await _bankResults.update(tx, result);
     await _bankSnapshots.deleteAll(tx, id);
     await _bankSnapshots.insertAll(tx, id, resumes);

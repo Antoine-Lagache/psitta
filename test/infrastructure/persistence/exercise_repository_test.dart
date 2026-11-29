@@ -125,6 +125,29 @@ void main() {
       );
     });
 
+    test('session selection shares one snapshot for due and new exercises', () async {
+      final fresh = await bank.addExercise('word');
+      final due = await bank.addExercise('word');
+      await bank.addExercise('character');
+      final exercise = (await repository.getById(due))!;
+      final now = DateTime.utc(2026, 9, 18);
+      exercise.srsState = reviewSrsState(
+        exerciseId: due.value,
+        lastReview: now.subtract(const Duration(days: 2)),
+        interval: const Duration(days: 1),
+      );
+      await repository.save(exercise);
+      final selection = await repository.selectForSession(
+        bank.bankId,
+        now,
+        reviewCount: 1,
+        newCount: 1,
+        type: 'word',
+      );
+      expect(selection.commitUid, bank.root);
+      expect(selection.exercises.map((exercise) => exercise.id), [due, fresh]);
+    });
+
     test('countNewExercises counts exercises with no FSRS review by type', () async {
       final wordExerciseId = await bank.addExercise('word');
       await bank.addExercise('sentence', trainingCountMax: 1);

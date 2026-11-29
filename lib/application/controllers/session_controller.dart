@@ -106,18 +106,14 @@ class SessionController {
       final bank = await _learningBankRepository.requireSingleBank();
       final exerciseType = _exerciseTypeFor(sessionType);
 
-      final dueExercises = await _exerciseRepository.getDueExercises(
+      final selection = await _exerciseRepository.selectForSession(
         bank.id,
         _now(),
-        config.reviewCount,
-        exerciseType,
+        reviewCount: config.reviewCount,
+        newCount: _newExerciseLimit(sessionType),
+        type: exerciseType,
       );
-      final newExercises = await _exerciseRepository.getNewExercises(
-        bank.id,
-        _newExerciseLimit(sessionType),
-        exerciseType,
-      );
-      final exercises = dueExercises + newExercises;
+      final exercises = selection.exercises;
 
       if (exercises.isEmpty) {
         return StartSessionResult.noExerciseAvailable;
@@ -128,7 +124,7 @@ class SessionController {
         sessionType: sessionType,
         config: config,
         bankId: bank.id,
-        commitUid: bank.headCommitUid,
+        commitUid: selection.commitUid,
       );
       session.beginSession(_now());
 
