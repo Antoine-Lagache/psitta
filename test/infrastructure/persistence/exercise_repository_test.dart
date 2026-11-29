@@ -64,7 +64,59 @@ void main() {
       expect(wordExercise.srsState.lastReview, isNull);
     });
 
-    test('reconstructs a sentence exercise from its progression', () async {
+    test('reconstructs sentence and character exercises', () async {
+      final sentenceId = await bank.addExercise('sentence', trainingCountMax: 1);
+      final sentence = await repository.getById(sentenceId) as SentenceExercise;
+      expect(sentence.id, sentenceId);
+      expect(sentence.trainingCount, 1);
+      expect(sentence.trainingCountMax, 1);
+      expect(sentence.sentences.sentences.single.state.shownCount, 0);
+      final characterId = await bank.addExercise('character', trainingCountMax: 1);
+      final character = await repository.getById(characterId) as CharacterExercise;
+      expect(character.id, characterId);
+      expect(character.trainingCount, 1);
+      expect(character.trainingCountMax, 1);
+      expect(character.status, ExerciseStatus.newExercise);
+    });
+
+    test('unknown progression returns null', () async {
+      expect(await repository.getById(ExerciseProgressId(999)), isNull);
+    });
+
+    test('training history alone does not schedule a new exercise', () async {
+      final id = await bank.addExercise('word');
+      final exercise = (await repository.getById(id))!;
+      exercise.newHistoryEntry.add(
+        ExerciseHistoryEntry(
+          exerciseId: id,
+          grade: Grade.good,
+          answeredAt: DateTime.utc(2026, 9, 18),
+          status: ExerciseStatus.consolidating,
+        ),
+      );
+      await repository.save(exercise);
+      final exercises = await repository.getNewExercises(bank.bankId, 10, 'word');
+      expect(exercises.single.id, id);
+      expect(exercises.single.status, ExerciseStatus.newExercise);
+      expect(await repository.countNewExercises(bank.bankId, 'word'), 1);
+      expect(await repository.countDueExercises(bank.bankId, DateTime.utc(2026, 9, 18), 'word'), 0);
+    });
+
+    test('getDueExercises returns due exercises', () async {
+      final id = await bank.addExercise('word');
+      final exercise = (await repository.getById(id))!;
+      final now = DateTime.utc(2026, 9, 18);
+      exercise.srsState = reviewSrsState(
+        exerciseId: id.value,
+        lastReview: now.subtract(const Duration(days: 2)),
+        interval: const Duration(days: 1),
+      );
+      await repository.save(exercise);
+      expect((await repository.getDueExercises(bank.bankId, now, 10, 'word')).single.id, id);
+    });
+
+    test('countNewExercises counts exercises with no FSRS review by type', () async {
+      final wordExerciseId = await bank.addExercise('word');
       await bank.addExercise('sentence', trainingCountMax: 1);
 
       final reviewedWord = await repository.getById(wordExerciseId) as WordExercise;
