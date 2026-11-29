@@ -1,8 +1,8 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/application/models/content/field_value.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
-import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
 import 'package:psitta/infrastructure/persistence/repositories/content_repository.dart';
 import 'package:test/test.dart';
 
@@ -27,7 +27,7 @@ void main() {
     db = await PersistenceTestDatabase.createTarget();
     repository = ContentRepository(db.database);
     await db.database.writeTransaction((tx) async {
-      await BankChangeDao().insertCommit(
+      await LearningBankRepository(db.database).insertCommit(
         tx,
         commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
         changes: [
@@ -56,7 +56,7 @@ void main() {
           change(root, 2, 'add media', {'sha256': 'hash', 'filename': 'audio.ogg', 'mime_type': 'audio/ogg', 'size': 5}),
         ],
       );
-      await BankChangeDao().insertCommit(
+      await LearningBankRepository(db.database).insertCommit(
         tx,
         commit: BankCommit(uid: head, parentUid: root, isFrozen: true),
         changes: [

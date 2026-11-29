@@ -1,7 +1,7 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'dart:convert';
 
 import 'package:psitta/domain/identity/entity_id.dart';
-import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
 import 'package:psitta/infrastructure/persistence/mappers/legacy_bank_content_mapper.dart';
 import 'package:test/test.dart';
 
@@ -87,7 +87,7 @@ void main() {
         description: 'Japanese',
         defaultSettings: {'limit': 4},
       );
-      await BankChangeDao().insertCommit(tx, commit: root.commit, changes: root.changes);
+      await LearningBankRepository(db.database).insertCommit(tx, commit: root.commit, changes: root.changes);
       expect(
         root.changes.where((change) => change.changeType == 'add exercise'),
         hasLength(3),

@@ -1,8 +1,8 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
 import 'package:psitta/domain/srs/srs_state.dart';
-import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/learning_bank_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/srs_state_dao.dart';
@@ -20,7 +20,7 @@ final class BankFixture {
 
   Future<void> initialize() async {
     await database.writeTransaction((tx) async {
-      await BankChangeDao().insertCommit(
+      await LearningBankRepository(database).insertCommit(
         tx,
         commit: BankCommit(uid: root, parentUid: null, isFrozen: false),
         changes: [
@@ -82,7 +82,7 @@ final class BankFixture {
       payload['exercise_id'] = id;
       payload['priority_order'] = id;
       changes.add(_change(id, 'add exercise', payload));
-      await BankChangeDao().insertAll(tx, root, changes);
+      await LearningBankRepository(database).appendChanges(tx, root, changes);
       final progress = await ExerciseProgressDao().insert(
         tx,
         bankId,

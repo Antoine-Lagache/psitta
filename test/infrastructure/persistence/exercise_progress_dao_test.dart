@@ -1,8 +1,8 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
 import 'package:psitta/domain/srs/sentence_state.dart';
-import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/learning_bank_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/sentence_instance_progress_dao.dart';
@@ -22,7 +22,7 @@ void main() {
   setUp(() async {
     db = await PersistenceTestDatabase.create();
     await db.database.writeTransaction((tx) async {
-      await BankChangeDao().insertCommit(
+      await LearningBankRepository(db.database).insertCommit(
         tx,
         commit: BankCommit(uid: uid, parentUid: null, isFrozen: true),
         changes: [

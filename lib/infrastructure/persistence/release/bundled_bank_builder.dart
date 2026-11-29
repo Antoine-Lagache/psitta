@@ -1,10 +1,10 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
-import 'package:psitta/infrastructure/persistence/dao/bank_change_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/learning_bank_dao.dart';
 import 'package:psitta/infrastructure/persistence/mappers/legacy_bank_content_mapper.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
@@ -48,7 +48,7 @@ final class BundledBankBuilder {
       final digest = sha256.convert(utf8.encode(serialized));
       final uid = CommitUid('psitta-root-$digest');
       final root = await map(uid);
-      await BankChangeDao().insertCommit(tx, commit: root.commit, changes: root.changes);
+      await LearningBankRepository(database).insertCommit(tx, commit: root.commit, changes: root.changes);
       await LearningBankDao().insert(tx, uid);
       return uid;
     });

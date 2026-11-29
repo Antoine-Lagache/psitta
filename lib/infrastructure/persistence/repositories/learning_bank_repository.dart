@@ -1,3 +1,9 @@
+import 'package:psitta/domain/learning_bank/bank_commit.dart';
+import 'package:psitta/domain/learning_bank/bank_change.dart';
+import 'package:psitta/domain/learning_bank/bank_entity_identity.dart';
+import 'package:psitta/domain/srs/srs_state.dart';
+import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
+import 'package:psitta/infrastructure/persistence/dao/srs_state_dao.dart';
 import 'package:psitta/domain/learning_bank/learning_bank.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_state.dart';
@@ -38,5 +44,102 @@ final class LearningBankRepository {
   Future<BankState> getStateAt(sqlite.SqliteReadContext tx, CommitUid head) async {
     final ancestry = await _commits.getAncestry(tx, head);
     return BankState.build(ancestry.reversed, (uid) => _changes.getByCommit(tx, uid));
+  }
+
+  /// Persists a complete commit after validating its effective editorial state.
+  /// The caller owns the transaction.
+  Future<void> insertCommit(
+    sqlite.SqliteWriteContext tx, {
+    required BankCommit commit,
+    required Iterable<BankChange> changes,
+  }) async {
+    final ordered = changes.toList()
+      ..sort((a, b) => a.ref.changeId.compareTo(b.ref.changeId));
+    await _validateSnapshot(tx, commit, ordered);
+    await _commits.insert(tx, commit);
+    await _changes.insertAll(tx, ordered);
+  }
+
+  Future<void> appendChanges(
+    sqlite.SqliteWriteContext tx,
+    CommitUid uid,
+    Iterable<BankChange> changes,
+  ) async {
+    final commit = await _commits.getById(tx, uid);
+    if (commit == null) throw StateError('Missing bank commit: $uid');
+    commit.ensureCanBeEdited();
+    final additions = changes.toList();
+    await _validateSnapshot(tx, commit, [
+      ...await _changes.getByCommit(tx, uid),
+      ...additions,
+    ]);
+    await _changes.insertAll(tx, additions);
+  }
+
+  Future<void> deleteChange(sqlite.SqliteWriteContext tx, BankChangeRef ref) async {
+    final commit = await _commits.getById(tx, ref.commitUid);
+    if (commit == null) throw StateError('Missing bank commit: ${ref.commitUid}');
+    commit.ensureCanBeEdited();
+    final remaining = (await _changes.getByCommit(tx, ref.commitUid))
+        .where((change) => change.ref != ref);
+    await _validateSnapshot(tx, commit, remaining);
+    await _changes.delete(tx, ref);
+  }
+
+  Future<BankState> _validateSnapshot(
+    sqlite.SqliteReadContext tx,
+    BankCommit commit,
+    Iterable<BankChange> changes,
+  ) async {
+    final parent = commit.parentUid;
+    final ancestry = parent == null
+        ? <BankCommit>[]
+        : await _commits.getAncestry(tx, parent);
+    final ordered = changes.toList()
+      ..sort((a, b) => a.ref.changeId.compareTo(b.ref.changeId));
+    return BankState.build([...ancestry.reversed, commit], (uid) async {
+      if (uid == commit.uid) return ordered;
+      return _changes.getByCommit(tx, uid);
+    });
+  }
+
+  /// Installs the official frozen root with fresh local progress atomically.
+  /// Intended for the target schema; migration can reuse the transaction API.
+  Future<LearningBankId> installRoot({
+    required BankCommit commit,
+    required Iterable<BankChange> changes,
+  }) => database.writeTransaction(
+    (tx) => installRootInTransaction(tx, commit: commit, changes: changes),
+  );
+
+  Future<LearningBankId> installRootInTransaction(
+    sqlite.SqliteWriteContext tx, {
+    required BankCommit commit,
+    required Iterable<BankChange> changes,
+  }) async {
+    if (commit.parentUid != null || !commit.isFrozen) {
+      throw ArgumentError('Installation requires a frozen root commit');
+    }
+    if ((await _banks.getAll(tx)).isNotEmpty) {
+      throw StateError('A learning bank is already installed');
+    }
+    final ordered = changes.toList()
+      ..sort((a, b) => a.ref.changeId.compareTo(b.ref.changeId));
+    final state = await _validateSnapshot(tx, commit, ordered);
+    await _commits.insert(tx, commit);
+    await _changes.insertAll(tx, ordered);
+    final bankId = await _banks.insert(tx, commit.uid);
+    final progressDao = ExerciseProgressDao();
+    final srsDao = SrsStateDao();
+    for (final entry in state.activeEntities.entries) {
+      if (entry.key is! ExerciseIdentity) continue;
+      final progressId = await progressDao.insert(
+        tx,
+        bankId,
+        ExerciseId(entry.value.value),
+      );
+      await srsDao.insert(tx, progressId, SRSState(exerciseId: progressId));
+    }
+    return bankId;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
@@ -39,12 +40,12 @@ void main() {
     final original = setting(root, 1);
     final updated = setting(child, 1, previous: original.ref);
     final bankId = await db.database.writeTransaction((tx) async {
-      await changes.insertCommit(
+      await LearningBankRepository(db.database).insertCommit(
         tx,
         commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
         changes: [metadata(), original],
       );
-      await changes.insertCommit(
+      await LearningBankRepository(db.database).insertCommit(
         tx,
         commit: BankCommit(uid: child, parentUid: root, isFrozen: false),
         changes: [updated],
@@ -82,26 +83,26 @@ void main() {
   test('draft changes reject duplicate identities and frozen edits', () async {
     await db.database.writeTransaction((tx) async {
       await commits.insert(tx, BankCommit(uid: root, parentUid: null, isFrozen: false));
-      await changes.insertAll(tx, root, [metadata(), setting(root, 1)]);
+      await LearningBankRepository(db.database).appendChanges(tx, root, [metadata(), setting(root, 1)]);
     });
     await expectLater(
       db.database.writeTransaction(
-        (tx) => changes.insertAll(tx, root, [setting(root, 2)]),
+        (tx) => LearningBankRepository(db.database).appendChanges(tx, root, [setting(root, 2)]),
       ),
       throwsArgumentError,
     );
     await db.database.writeTransaction((tx) async {
-      await changes.delete(tx, setting(root, 1).ref);
-      await changes.insertAll(tx, root, [setting(root, 1)]);
+      await LearningBankRepository(db.database).deleteChange(tx, setting(root, 1).ref);
+      await LearningBankRepository(db.database).appendChanges(tx, root, [setting(root, 1)]);
       await commits.freeze(tx, root);
     });
     await expectLater(
-      db.database.writeTransaction((tx) => changes.delete(tx, setting(root, 2).ref)),
+      db.database.writeTransaction((tx) => LearningBankRepository(db.database).deleteChange(tx, setting(root, 2).ref)),
       throwsStateError,
     );
     await expectLater(
       db.database.writeTransaction(
-        (tx) => changes.insertAll(tx, root, [setting(root, 2)]),
+        (tx) => LearningBankRepository(db.database).appendChanges(tx, root, [setting(root, 2)]),
       ),
       throwsStateError,
     );
@@ -112,7 +113,7 @@ void main() {
     final original = setting(root, 1);
     final next = BankCommit(uid: child, parentUid: root, isFrozen: false);
     await db.database.writeTransaction((tx) async {
-      await changes.insertCommit(
+      await LearningBankRepository(db.database).insertCommit(
         tx,
         commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
         changes: [metadata(), original],
@@ -120,7 +121,7 @@ void main() {
     });
     await expectLater(
       db.database.writeTransaction(
-        (tx) => changes.insertCommit(tx, commit: next, changes: [setting(child, 0)]),
+        (tx) => LearningBankRepository(db.database).insertCommit(tx, commit: next, changes: [setting(child, 0)]),
       ),
       throwsArgumentError,
     );
@@ -128,7 +129,7 @@ void main() {
     await db.database.writeTransaction((tx) => commits.insert(tx, next));
     await expectLater(
       db.database.writeTransaction(
-        (tx) => changes.insertAll(tx, child, [
+        (tx) => LearningBankRepository(db.database).appendChanges(tx, child, [
           setting(child, 0, previous: BankChangeRef(commitUid: root, changeId: 99)),
         ]),
       ),
@@ -136,7 +137,7 @@ void main() {
     );
     expect(await db.countRows('bank_change'), 2);
     await db.database.writeTransaction(
-      (tx) => changes.insertAll(tx, child, [setting(child, 0, previous: original.ref)]),
+      (tx) => LearningBankRepository(db.database).appendChanges(tx, child, [setting(child, 0, previous: original.ref)]),
     );
     expect(await db.countRows('bank_change'), 3);
   });
