@@ -68,14 +68,17 @@ void main() {
   late BankState state;
 
   setUp(() async {
-    state = await BankState.build([
-      BankCommit(uid: root, parentUid: null, isFrozen: true),
-      BankCommit(uid: head, parentUid: root, isFrozen: true),
-    ], (uid) async {
-      return uid == root
-          ? [metadata, content, first]
-          : [second, group, sentence, word, character];
-    });
+    state = await BankState.build(
+      [
+        BankCommit(uid: root, parentUid: null, isFrozen: true),
+        BankCommit(uid: head, parentUid: root, isFrozen: true),
+      ],
+      (uid) async {
+        return uid == root
+            ? [metadata, content, first]
+            : [second, group, sentence, word, character];
+      },
+    );
   });
 
   test('word and character exercises resolve inherited content and local state', () {
@@ -162,7 +165,13 @@ void main() {
   });
 
   test('content reconstructs text and media fields without legacy IDs', () {
-    final media = Media(id: 1, path: 'audio.ogg', mimeType: 'audio/ogg', size: 5, sha256: 'a');
+    final media = Media(
+      id: 1,
+      path: 'audio.ogg',
+      mimeType: 'audio/ogg',
+      size: 5,
+      sha256: 'a',
+    );
     final result = ContentMapper.fromBankChange(
       change: content,
       state: state,

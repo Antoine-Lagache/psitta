@@ -34,8 +34,8 @@ class SessionResult {
     required this.sessionType,
     this.totalTimeSpent = Duration.zero,
   }) : numberOfAnswersByStatus = List<int>.filled(ExerciseStatus.values.length, 0),
-      numberOfUniqueExercisesCompleted = 0,
-      endAt = null {
+       numberOfUniqueExercisesCompleted = 0,
+       endAt = null {
     if ((bankId == null) != (commitUid == null)) {
       throw ArgumentError('Session bank context must be complete');
     }
