@@ -1,4 +1,3 @@
-import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/infrastructure/persistence/mappers/exercise/srs_state_mapper.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
@@ -189,13 +188,14 @@ final class SrsStateDao {
   }
 
   Future<void> resetAll(sqlite.SqliteWriteContext tx) async {
+    final initial = SRSStateMapper.toPersistenceSrsState(SRSState());
     await tx.execute(
       '''
       UPDATE srs_state
-      SET state = ?, step = NULL, stability = NULL, difficulty = NULL,
-          due = 0, last_review = NULL
+      SET state = ?, step = ?, stability = NULL, difficulty = NULL,
+          due = ?, last_review = NULL
       ''',
-      [fsrs.State.learning.value],
+      [initial.state, initial.step, initial.due],
     );
   }
 }

@@ -124,8 +124,10 @@ class SessionRepository {
     final stored = await _bankSnapshots.getAll(tx, id);
     final current = session.getResumeList();
     final storedIds = stored.map((resume) => resume.exerciseId).toSet();
+    final currentIds = current.map((resume) => resume.exerciseId).toSet();
     if (storedIds.length != current.length ||
-        !current.every((resume) => storedIds.contains(resume.exerciseId))) {
+        currentIds.length != current.length ||
+        !storedIds.containsAll(currentIds)) {
       throw StateError('Cannot change the exercise set of a persisted session');
     }
     final bank = await LearningBankDao().getById(tx, result.bankId);
