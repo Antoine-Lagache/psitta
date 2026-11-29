@@ -175,6 +175,18 @@ void main() {
       expect(restored.currentExercise.srsState.lastReview?.toUtc(), answeredAt);
     });
 
+    test('rejects answer progress from an exercise outside the session', () async {
+      final exercise = await createWordExercise();
+      final unrelated = await createWordExercise();
+      final session = createWordSession(exercise);
+      session.beginSession(DateTime.utc(2026, 9, 5));
+      session.intermediateResult.id = await repository.save(session);
+      await expectLater(
+        repository.saveAnswerProgress(session, unrelated),
+        throwsArgumentError,
+      );
+    });
+
     test('final answer stores the result and removes the active snapshot', () async {
       final exercise = await createWordExercise();
       final session = createWordSession(exercise);

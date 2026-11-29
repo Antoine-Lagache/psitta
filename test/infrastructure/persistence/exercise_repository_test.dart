@@ -97,6 +97,7 @@ void main() {
       final exercises = await repository.getNewExercises(bank.bankId, 10, 'word');
       expect(exercises.single.id, id);
       expect(exercises.single.status, ExerciseStatus.newExercise);
+      expect((await repository.getById(id))!.status, ExerciseStatus.newExercise);
       expect(await repository.countNewExercises(bank.bankId, 'word'), 1);
       expect(
         await repository.countDueExercises(
@@ -233,6 +234,7 @@ void main() {
 
       expect(savedExercise, isNotNull);
       expect(savedExercise!.id, exerciseId);
+      expect(savedExercise.status, ExerciseStatus.toReview);
       expect(savedExercise.srsState.state, fsrs.State.review);
       expect(savedExercise.srsState.step, isNull);
       expect(savedExercise.srsState.stability, 12.5);

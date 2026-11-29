@@ -22,13 +22,29 @@ abstract class Exercise {
   final ExerciseId exerciseId;
   ExerciseStatus status;
 
-  SRSState srsState;
+  SRSState _srsState;
+  SRSState get srsState => _srsState;
+
+  set srsState(SRSState value) {
+    if (value.exerciseId != id) {
+      throw ArgumentError('SRS state must belong to this progression');
+    }
+    _srsState = value;
+  }
 
   /// Answer events created since this exercise was loaded or last persisted.
   List<ExerciseHistoryEntry> newHistoryEntry;
 
   /// Number of successful in-session practice answers still required.
-  int trainingCount;
+  int _trainingCount;
+  int get trainingCount => _trainingCount;
+
+  set trainingCount(int value) {
+    if (value < 0 || value > trainingCountMax) {
+      throw ArgumentError('Training count must be between 0 and its configured maximum');
+    }
+    _trainingCount = value;
+  }
 
   /// Number of practice answers configured for a new session.
   final int trainingCountMax;
@@ -37,11 +53,15 @@ abstract class Exercise {
     required this.id,
     required this.exerciseId,
     required this.status,
-    required this.srsState,
+    required SRSState srsState,
     this.trainingCountMax = 0,
     int? trainingCount,
-  }) : trainingCount = trainingCount ?? trainingCountMax,
+  }) : _srsState = srsState,
+       _trainingCount = trainingCount ?? trainingCountMax,
        newHistoryEntry = [] {
+    if (srsState.exerciseId != id) {
+      throw ArgumentError('SRS state must belong to this progression');
+    }
     if (trainingCountMax < 0 ||
         this.trainingCount < 0 ||
         this.trainingCount > trainingCountMax) {

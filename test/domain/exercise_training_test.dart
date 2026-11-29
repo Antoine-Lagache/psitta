@@ -48,6 +48,12 @@ void main() {
         srsState: SRSState(exerciseId: ExerciseProgressId(1)),
       );
 
+      expect(() => exercise.trainingCount = 1, throwsArgumentError);
+      expect(
+        () => exercise.srsState = SRSState(exerciseId: ExerciseProgressId(2)),
+        throwsArgumentError,
+      );
+      expect(exercise.srsState.exerciseId, exercise.id);
       expect(exercise.trainingCountMax, 0);
       expect(exercise.trainingCount, 0);
     });

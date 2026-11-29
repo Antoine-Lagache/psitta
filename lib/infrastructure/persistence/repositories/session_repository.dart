@@ -1,4 +1,5 @@
 import 'package:psitta/domain/identity/entity_id.dart';
+import 'package:psitta/domain/learning_bank/bank_entity_identity.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_session_result_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_session_exercise_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
@@ -28,10 +29,18 @@ class SessionRepository {
     List<ExerciseResume> resumes,
   ) async {
     final bank = result.bankId;
+    final state = await LearningBankRepository(database).getStateAt(tx, result.commitUid);
+    final activeExercises = state.activeEntities.entries
+        .where((entry) => entry.key is ExerciseIdentity)
+        .map((entry) => entry.value.value)
+        .toSet();
     for (final resume in resumes) {
       final progress = await ExerciseProgressDao().getById(tx, resume.exerciseId);
       if (progress == null || progress.bankId != bank) {
         throw StateError('Session contains progression from another bank');
+      }
+      if (!activeExercises.contains(progress.exerciseId.value)) {
+        throw StateError('Session progression is not active at its recorded commit');
       }
     }
   }
@@ -117,6 +126,9 @@ class SessionRepository {
 
   Future<void> saveAnswerProgress(Session session, Exercise exercise) async {
     await database.writeTransaction((tx) async {
+      if (!session.getResumeList().any((resume) => resume.exerciseId == exercise.id)) {
+        throw ArgumentError('Answered exercise is not in this session');
+      }
       final progress = await ExerciseProgressDao().getById(tx, exercise.id);
       if (progress == null || progress.bankId != session.intermediateResult.bankId) {
         throw StateError('Answered exercise belongs to another bank');
