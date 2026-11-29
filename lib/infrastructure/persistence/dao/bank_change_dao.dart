@@ -1,6 +1,7 @@
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
+import 'package:psitta/domain/learning_bank/bank_state.dart';
 import 'package:psitta/infrastructure/persistence/mappers/bank_change_mapper.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
@@ -38,7 +39,7 @@ final class BankChangeDao {
     required Iterable<BankChange> changes,
   }) async {
     final commitChanges = List<BankChange>.unmodifiable(changes);
-    commit.validateChanges(commitChanges);
+    await _validateSnapshot(transaction, commit, commitChanges);
     await BankCommitDao().insert(transaction, commit);
     await _insertAll(transaction, commitChanges);
   }
@@ -53,7 +54,10 @@ final class BankChangeDao {
     if (commit == null) throw StateError('Missing bank commit: $uid');
     commit.ensureCanBeEdited();
     final additions = List<BankChange>.of(changes);
-    commit.validateChanges([...await getByCommit(transaction, uid), ...additions]);
+    await _validateSnapshot(transaction, commit, [
+      ...await getByCommit(transaction, uid),
+      ...additions,
+    ]);
     await _insertAll(transaction, additions);
   }
 
@@ -65,6 +69,23 @@ final class BankChangeDao {
       'DELETE FROM bank_change WHERE commit_uid = ? AND change_id = ?',
       [ref.commitUid.value, ref.changeId],
     );
+  }
+
+  Future<void> _validateSnapshot(
+    sqlite.SqliteReadContext database,
+    BankCommit commit,
+    Iterable<BankChange> changes,
+  ) async {
+    final parent = commit.parentUid;
+    final ancestry = parent == null
+        ? <BankCommit>[]
+        : await BankCommitDao().getAncestry(database, parent);
+    final ordered = changes.toList()
+      ..sort((a, b) => a.ref.changeId.compareTo(b.ref.changeId));
+    await BankState.build([...ancestry.reversed, commit], (uid) async {
+      if (uid == commit.uid) return ordered;
+      return getByCommit(database, uid);
+    });
   }
 
   Future<void> _insertAll(

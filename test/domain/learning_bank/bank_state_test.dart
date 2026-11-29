@@ -32,13 +32,10 @@ void main() {
     final media = change(root, 2, 'add media', {'sha256': 'a'});
     final removed = change(root, 3, 'add media', {'sha256': 'b'});
     final setting = change(root, 4, 'add setting', {'profile': 'p', 'key': 'k'});
-    final replacement = change(
-      head,
-      3,
-      'update setting',
-      {'profile': 'p', 'key': 'k'},
-      previous: setting.ref,
-    );
+    final replacement = change(head, 3, 'update setting', {
+      'profile': 'p',
+      'key': 'k',
+    }, previous: setting.ref);
     final readded = change(head, 2, 'add media', {'sha256': 'a'});
     final loaded = <CommitUid>[];
     final state = await BankState.build(commits, (uid) async {

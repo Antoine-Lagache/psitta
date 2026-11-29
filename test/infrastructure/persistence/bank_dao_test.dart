@@ -100,4 +100,37 @@ void main() {
     );
     expect(await db.countRows('bank_change'), 1);
   });
+
+  test('insert rejects invalid ancestry transitions before writing changes', () async {
+    final original = setting(root, 0);
+    final next = BankCommit(uid: child, parentUid: root, isFrozen: false);
+    await db.database.writeTransaction((tx) async {
+      await changes.insertCommit(
+        tx,
+        commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
+        changes: [original],
+      );
+    });
+    await expectLater(
+      db.database.writeTransaction(
+        (tx) => changes.insertCommit(tx, commit: next, changes: [setting(child, 0)]),
+      ),
+      throwsArgumentError,
+    );
+    expect(await db.countRows('bank_commit'), 1);
+    await db.database.writeTransaction((tx) => commits.insert(tx, next));
+    await expectLater(
+      db.database.writeTransaction(
+        (tx) => changes.insertAll(tx, child, [
+          setting(child, 0, previous: BankChangeRef(commitUid: root, changeId: 99)),
+        ]),
+      ),
+      throwsArgumentError,
+    );
+    expect(await db.countRows('bank_change'), 1);
+    await db.database.writeTransaction(
+      (tx) => changes.insertAll(tx, child, [setting(child, 0, previous: original.ref)]),
+    );
+    expect(await db.countRows('bank_change'), 2);
+  });
 }

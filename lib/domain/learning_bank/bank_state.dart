@@ -27,6 +27,7 @@ final class BankState {
         throw ArgumentError('Commits must form a linear root-to-head ancestry');
       }
       final changes = await loadChanges(commit.uid);
+      commit.validateChanges(changes);
       var previousId = -1;
       for (final change in changes) {
         if (change.ref.commitUid != commit.uid || change.ref.changeId <= previousId) {
@@ -34,10 +35,24 @@ final class BankState {
         }
         previousId = change.ref.changeId;
         final identity = change.getEntityIdentity();
-        if (change.changeType.startsWith('remove ')) {
-          active.remove(identity);
-        } else {
+        final current = active[identity];
+        if (change.changeType.startsWith('add ')) {
+          if (current != null || change.previousChangeRef != null) {
+            throw ArgumentError('Addition requires an absent entity and no previous change');
+          }
+          if (identity is BankLanguagesIdentity && commit.parentUid != null) {
+            throw ArgumentError('Bank languages can only be added in the root commit');
+          }
           active[identity] = change.ref;
+        } else {
+          if (current == null || change.previousChangeRef != current) {
+            throw ArgumentError('A change must reference the current entity definition');
+          }
+          if (change.changeType.startsWith('remove ')) {
+            active.remove(identity);
+          } else {
+            active[identity] = change.ref;
+          }
         }
       }
       parent = commit.uid;
