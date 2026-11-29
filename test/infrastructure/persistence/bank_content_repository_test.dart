@@ -63,7 +63,9 @@ void main() {
           change(head, 1, 'add content', {'content_id': 8, 'fields': []}),
         ],
       );
-      await tx.execute("INSERT INTO media VALUES (1, 'audio.ogg', 'audio/ogg', 5, 'hash')");
+      await tx.execute(
+        "INSERT INTO media VALUES (1, 'audio.ogg', 'audio/ogg', 5, 'hash')",
+      );
     });
   });
 

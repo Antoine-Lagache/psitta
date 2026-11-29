@@ -1,4 +1,8 @@
 import 'package:psitta/domain/identity/entity_id.dart';
+import 'package:psitta/infrastructure/persistence/dao/bank_session_result_dao.dart';
+import 'package:psitta/infrastructure/persistence/dao/bank_session_exercise_dao.dart';
+import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/domain/exercise/exercise.dart';
 import 'package:psitta/domain/exercise/character_exercise.dart';
 import 'package:psitta/domain/exercise/sentence_exercise.dart';
@@ -35,6 +39,144 @@ class SessionRepository {
       _sessionExerciseDao = SessionExerciseDao(database),
       _exerciseDao = ExerciseDao(database),
       _sentencesDao = SentenceGroupDao(database);
+
+  final _bankResults = BankSessionResultDao();
+  final _bankSnapshots = BankSessionExerciseDao();
+
+  Future<void> _validateBankResumes(
+    sqlite.SqliteReadContext tx,
+    SessionResult result,
+    List<ExerciseResume> resumes,
+  ) async {
+    final bank = result.bankId;
+    if (bank == null || result.commitUid == null) {
+      throw ArgumentError('Missing session bank context');
+    }
+    for (final resume in resumes) {
+      final progress = await ExerciseProgressDao().getById(tx, resume.exerciseId);
+      if (progress == null || progress.bankId != bank) {
+        throw StateError('Session contains progression from another bank');
+      }
+    }
+  }
+
+  Future<SessionResultId> saveBankSession(Session session) {
+    return database.writeTransaction((tx) async {
+      final resumes = session.getResumeList();
+      await _validateBankResumes(tx, session.intermediateResult, resumes);
+      final id = await _bankResults.insert(tx, session.intermediateResult);
+      await _bankSnapshots.insertAll(tx, id, resumes);
+      return id;
+    });
+  }
+
+  Future<List<SessionResult>> getAllActiveBankSessionResults() {
+    return database.readTransaction((tx) async {
+      final results = <SessionResult>[];
+      for (final id in await _bankSnapshots.getAllSessionId(tx)) {
+        final result = await _bankResults.getById(tx, id);
+        if (result == null) throw StateError('Missing session: $id');
+        results.add(result);
+      }
+      return results;
+    });
+  }
+
+  Future<Map<ExerciseStatus, int>> countActiveBankSessionExercisesByStatus(
+    SessionResultId id,
+  ) {
+    return database.readTransaction((tx) async {
+      final counts = await _bankSnapshots.countByStatus(tx, id);
+      return Map.unmodifiable({
+        for (final count in counts)
+          ExerciseStatus.fromCode(count.statusCode): count.exerciseCount,
+      });
+    });
+  }
+
+  Future<Session> getActiveBankSession(SessionResult result, SRSConfig config) {
+    return database.readTransaction((tx) async {
+      final id = result.id;
+      final bank = result.bankId;
+      final commit = result.commitUid;
+      if (id == null || bank == null || commit == null) {
+        throw ArgumentError('Missing persisted session context');
+      }
+      final state = await LearningBankRepository(database).getStateAt(tx, commit);
+      final resumes = await _bankSnapshots.getAll(tx, id);
+      final exercises = [
+        for (final resume in resumes)
+          await _exerciseRepository.getByProgressIdInTransaction(
+            tx,
+            resume.exerciseId,
+            bank,
+            state,
+            resume: resume,
+          ),
+      ];
+      return Session(
+        exercises: exercises,
+        sessionType: result.sessionType,
+        config: config,
+        existingSessionResult: result,
+      );
+    });
+  }
+
+  Future<void> _replaceBankSnapshot(
+    sqlite.SqliteWriteContext tx,
+    Session session,
+  ) async {
+    final result = session.intermediateResult;
+    final id = result.id;
+    if (id == null) throw ArgumentError('Session has no ID');
+    final resumes = result.endAt == null ? session.getResumeList() : <ExerciseResume>[];
+    await _validateBankResumes(tx, result, resumes);
+    await _bankResults.update(tx, result);
+    await _bankSnapshots.deleteAll(tx, id);
+    await _bankSnapshots.insertAll(tx, id, resumes);
+  }
+
+  Future<void> updateBankSession(Session session) =>
+      database.writeTransaction((tx) => _replaceBankSnapshot(tx, session));
+
+  Future<void> saveBankAnswerProgress(Session session, Exercise exercise) async {
+    await database.writeTransaction((tx) async {
+      final progress = await ExerciseProgressDao().getById(tx, exercise.id);
+      if (progress == null || progress.bankId != session.intermediateResult.bankId) {
+        throw StateError('Answered exercise belongs to another bank');
+      }
+      await _exerciseRepository.saveBankExerciseInTransaction(tx, exercise);
+      await _replaceBankSnapshot(tx, session);
+    });
+    exercise.newHistoryEntry.clear();
+  }
+
+  Future<void> deleteBankSessionResult(SessionResultId id) =>
+      database.writeTransaction((tx) => _bankResults.delete(tx, id));
+
+  Future<void> completeBankSession(Session session) {
+    return database.writeTransaction((tx) async {
+      final result = session.intermediateResult;
+      final id = result.id;
+      if (id == null) throw ArgumentError('Session has no ID');
+      await _bankResults.update(tx, result);
+      await _bankSnapshots.deleteAll(tx, id);
+    });
+  }
+
+  Future<List<SessionResult>> getBankList({
+    DateTime? startedDate,
+    DateTime? endDate,
+    bool completedOnly = false,
+  }) => database.readTransaction(
+    (tx) => _bankResults.getList(
+      tx,
+      startDate: toIsoUtc(startedDate),
+      endDate: toIsoUtc(endDate),
+      completedOnly: completedOnly,
+    ),
+  );
 
   /// Inserts a new session result and its resumable exercise snapshot.
   Future<int> save(Session session) async {
