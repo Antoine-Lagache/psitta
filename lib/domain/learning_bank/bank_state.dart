@@ -20,6 +20,9 @@ final class BankState {
     final history = List<BankCommit>.unmodifiable(commits);
     if (history.isEmpty) throw ArgumentError('A bank must contain a root commit');
     final active = <BankEntityIdentity<Object?>, BankChangeRef>{};
+    // Only retain the dependency index during reconstruction, not full payloads.
+    final links = <BankEntityIdentity<Object?>, List<BankEntityIdentity<Object?>>>{};
+    final sentenceTraining = <BankEntityIdentity<Object?>, int>{};
     final seen = <CommitUid>{};
     CommitUid? parent;
     var parentFrozen = true;
@@ -57,12 +60,19 @@ final class BankState {
             throw ArgumentError('Bank metadata must precede all other changes');
           }
           active[identity] = change.ref;
+          links[identity] = _references(change);
+          if (change.changeType == 'add exercise' &&
+              change.payload['exercise_type'] == 'sentence') {
+            sentenceTraining[identity] = change.payload['training_count_max'] as int;
+          }
         } else {
           if (current == null || change.previousChangeRef != current) {
             throw ArgumentError('A change must reference the current entity definition');
           }
           if (change.changeType.startsWith('remove ')) {
             active.remove(identity);
+            links.remove(identity);
+            sentenceTraining.remove(identity);
           } else {
             active[identity] = change.ref;
           }
@@ -71,9 +81,46 @@ final class BankState {
       if (!active.containsKey(const LearningBankIdentity())) {
         throw ArgumentError('The root commit must define bank metadata');
       }
+      // References are resolved at the end of each commit, so definitions
+      // may refer to another entity added later in the same commit.
+      for (final entry in links.entries) {
+        for (final target in entry.value) {
+          if (!active.containsKey(target)) {
+            throw ArgumentError('Missing reference ${target.runtimeType}: ${target.value} in ${entry.key.runtimeType}: ${entry.key.value}');
+          }
+        }
+      }
+      for (final entry in sentenceTraining.entries) {
+        final group = links[entry.key]!.single;
+        final memberCount = links[group]!.length;
+        if (memberCount == 0 || entry.value > memberCount) {
+          throw ArgumentError('Sentence exercise training exceeds its group size');
+        }
+      }
       parent = commit.uid;
       parentFrozen = commit.isFrozen;
     }
     return BankState._(history.last.uid, history, Map.unmodifiable(active));
+  }
+
+  static List<BankEntityIdentity<Object?>> _references(BankChange change) {
+    final payload = change.payload;
+    return switch (change.changeType) {
+      'add exercise' => [
+        if (payload['exercise_type'] == 'sentence')
+          SentenceGroupIdentity(payload['sentence_group_id'] as int)
+        else
+          ContentIdentity(payload['content_id'] as int),
+      ],
+      'add sentence' => [ContentIdentity(payload['content_id'] as int)],
+      'add sentence group' => [
+        for (final id in payload['sentence_ids'] as List) SentenceIdentity(id as int),
+      ],
+      'add content' => [
+        for (final field in (payload['fields'] as List).cast<Map<String, Object?>>())
+          if (field['media_sha256'] case final String sha) MediaIdentity(sha),
+      ],
+      _ => [],
+    };
   }
 }

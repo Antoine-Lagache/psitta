@@ -43,6 +43,12 @@ void main() {
     ],
   });
   final first = change(root, 2, 'add sentence', {'sentence_id': 8, 'content_id': 7});
+  final mediaChange = change(root, 3, 'add media', {
+    'sha256': 'a',
+    'filename': 'audio.ogg',
+    'mime_type': 'audio/ogg',
+    'size': 5,
+  });
   final second = change(head, 0, 'add sentence', {'sentence_id': 9, 'content_id': 7});
   final group = change(head, 1, 'add sentence group', {
     'sentence_group_id': 3,
@@ -79,7 +85,7 @@ void main() {
       ],
       (uid) async {
         return uid == root
-            ? [metadata, content, first]
+            ? [metadata, content, first, mediaChange]
             : [second, group, sentence, word, character];
       },
     );

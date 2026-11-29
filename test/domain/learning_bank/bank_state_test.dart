@@ -68,6 +68,20 @@ void main() {
     expect(() => state.commits.clear(), throwsUnsupportedError);
   });
 
+  test('rejects dangling references at each commit boundary', () async {
+    await expectLater(
+      BankState.build([commits.first], (_) async => [
+        change(root, 0, 'add learning bank', {
+          'source_language': 'en',
+          'target_language': 'ja',
+          'name': 'Test',
+        }),
+        change(root, 1, 'add sentence', {'sentence_id': 1, 'content_id': 99}),
+      ]),
+      throwsArgumentError,
+    );
+  });
+
   test('rejects a mutable ancestor', () async {
     final draft = BankCommit(uid: root, parentUid: null, isFrozen: false);
     await expectLater(

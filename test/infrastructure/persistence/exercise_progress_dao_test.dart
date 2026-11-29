@@ -42,6 +42,12 @@ void main() {
             changeType: 'add exercise',
             payload: const {'exercise_id': 1, 'exercise_type': 'word', 'content_id': 1, 'priority_order': 1, 'training_count_max': 0},
           ),
+          BankChange(
+            ref: BankChangeRef(commitUid: uid, changeId: 2),
+            previousChangeRef: null,
+            changeType: 'add content',
+            payload: const {'content_id': 1, 'fields': []},
+          ),
         ],
       );
       bankId = await LearningBankDao().insert(tx, uid);
