@@ -140,16 +140,15 @@ void main() {
     final canonical = await db.database.writeTransaction(
       (tx) => mapper.mapDomainChanges(tx, commitUid: uid),
     );
-    await db.database.execute(
-      'UPDATE field_value SET text_value = ? WHERE id = 1',
-      ['<audio src="media://$hash"></audio>'],
-    );
+    await db.database.execute('UPDATE field_value SET text_value = ? WHERE id = 1', [
+      '<audio src="media://$hash"></audio>',
+    ]);
     final migrated = await db.database.writeTransaction(
       (tx) => mapper.mapDomainChanges(tx, commitUid: uid),
     );
     expect(
-      migrated.map((change) => change.payload),
-      orderedEquals(canonical.map((change) => change.payload)),
+      migrated.map((change) => jsonEncode(change.payload)),
+      orderedEquals(canonical.map((change) => jsonEncode(change.payload))),
     );
   });
 

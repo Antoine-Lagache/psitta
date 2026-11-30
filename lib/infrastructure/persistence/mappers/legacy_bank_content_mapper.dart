@@ -357,7 +357,8 @@ final class LegacyBankContentMapper {
       for (final attribute in ['src', 'poster']) {
         final value = element.attributes[attribute];
         if (value == null || !value.startsWith(oldPrefix)) continue;
-        element.attributes[attribute] = 'psitta://media/${value.substring(oldPrefix.length)}';
+        element.attributes[attribute] =
+            'psitta://media/${value.substring(oldPrefix.length)}';
         changed = true;
       }
     }
