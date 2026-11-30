@@ -151,7 +151,7 @@ final class DevelopmentDataSeeder {
         _mediaField(definitions.frontImage, media.image, 1),
         _textField(
           definitions.backHtml,
-          '<p>HTML-resolved image:</p><img src="media://${media.image.sha256}">',
+          '<p>HTML-resolved image:</p><img src="psitta://media/${media.image.sha256}">',
           1,
         ),
         _mediaField(definitions.backAudio, media.audio, 2),

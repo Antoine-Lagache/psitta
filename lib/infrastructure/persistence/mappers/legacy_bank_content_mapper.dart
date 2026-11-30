@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import 'package:html/parser.dart' as html_parser;
+
 import 'package:psitta/utils/media_reference.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
@@ -290,9 +292,12 @@ final class LegacyBankContentMapper {
         field['media_sha256'] = sha256;
         referencedMediaShas.add(sha256);
       } else if (sha256 == null && textValue != null) {
-        field['text_value'] = textValue;
         if (row['value_type'] == 'html') {
-          referencedMediaShas.addAll(mediaHashesInHtml(textValue));
+          final html = _migrateHtmlMediaUris(textValue);
+          field['text_value'] = html;
+          referencedMediaShas.addAll(mediaHashesInHtml(html));
+        } else {
+          field['text_value'] = textValue;
         }
       } else {
         throw StateError(
@@ -340,6 +345,24 @@ final class LegacyBankContentMapper {
       );
     }
     return _MappedContent(changes, UnmodifiableMapView(referencedMedia));
+  }
+
+  /// Converts legacy URI attributes only, never plain text or external links.
+  static String _migrateHtmlMediaUris(String html) {
+    const oldPrefix = 'media://';
+    if (!html.contains(oldPrefix)) return html;
+    final fragment = html_parser.parseFragment(html);
+    var changed = false;
+    for (final element in fragment.querySelectorAll('[src], [poster]')) {
+      for (final attribute in ['src', 'poster']) {
+        final value = element.attributes[attribute];
+        if (value == null || !value.startsWith(oldPrefix)) continue;
+        element.attributes[attribute] =
+            'psitta://media/${value.substring(oldPrefix.length)}';
+        changed = true;
+      }
+    }
+    return changed ? fragment.outerHtml : html;
   }
 
   static int _compareChanges(

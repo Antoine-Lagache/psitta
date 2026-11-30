@@ -3,7 +3,7 @@ import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:psitta/application/controllers/content_controller.dart';
 
-/// Rewrites internal `media://` references to local file URIs in HTML.
+/// Rewrites internal `psitta://media/` references to local file URIs in HTML.
 class MediaResolver {
   final ContentController _contentController;
 

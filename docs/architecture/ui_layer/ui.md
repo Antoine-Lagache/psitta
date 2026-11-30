@@ -150,7 +150,7 @@ A type/value mismatch is invalid application data and throws `StateError`.
 
 ### Media resolution
 
-HTML may refer to stored media with `media://<sha256>`. `MediaResolver` parses
+HTML may refer to stored media with `psitta://media/<sha256>`. `MediaResolver` parses
 the fragment, finds `src` and `poster` attributes, asks `ContentController` for
 the corresponding media record, and replaces the internal reference with a
 local file URI.
