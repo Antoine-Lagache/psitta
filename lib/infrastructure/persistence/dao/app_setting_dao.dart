@@ -3,9 +3,7 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 /// Local application preferences and streak state.
 final class AppSettingDao {
   Future<String?> get(sqlite.SqliteReadContext tx, String key) async {
-    final rows = await tx.getAll('SELECT value FROM app_setting WHERE key = ?', [
-      key,
-    ]);
+    final rows = await tx.getAll('SELECT value FROM app_setting WHERE key = ?', [key]);
     return rows.isEmpty ? null : rows.single['value'] as String;
   }
 

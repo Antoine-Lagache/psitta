@@ -15,13 +15,30 @@ void main() {
   tearDown(() => testDatabase.dispose());
 
   test('reads, inserts, updates, and atomically writes key-value settings', () async {
-    expect(await testDatabase.database.readTransaction((tx) => dao.get(tx, 'missing')), isNull);
+    expect(
+      await testDatabase.database.readTransaction((tx) => dao.get(tx, 'missing')),
+      isNull,
+    );
     await testDatabase.database.writeTransaction((tx) => dao.set(tx, 'theme', 'dark'));
-    expect(await testDatabase.database.readTransaction((tx) => dao.get(tx, 'theme')), 'dark');
+    expect(
+      await testDatabase.database.readTransaction((tx) => dao.get(tx, 'theme')),
+      'dark',
+    );
     await testDatabase.database.writeTransaction((tx) => dao.set(tx, 'theme', 'light'));
-    await testDatabase.database.writeTransaction((tx) => dao.setAll(tx, {'streak': '4', 'timezone': '+540'}));
-    expect(await testDatabase.database.readTransaction((tx) => dao.get(tx, 'theme')), 'light');
-    expect(await testDatabase.database.readTransaction((tx) => dao.get(tx, 'streak')), '4');
-    expect(await testDatabase.database.readTransaction((tx) => dao.get(tx, 'timezone')), '+540');
+    await testDatabase.database.writeTransaction(
+      (tx) => dao.setAll(tx, {'streak': '4', 'timezone': '+540'}),
+    );
+    expect(
+      await testDatabase.database.readTransaction((tx) => dao.get(tx, 'theme')),
+      'light',
+    );
+    expect(
+      await testDatabase.database.readTransaction((tx) => dao.get(tx, 'streak')),
+      '4',
+    );
+    expect(
+      await testDatabase.database.readTransaction((tx) => dao.get(tx, 'timezone')),
+      '+540',
+    );
   });
 }

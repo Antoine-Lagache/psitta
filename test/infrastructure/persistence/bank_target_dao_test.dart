@@ -202,14 +202,17 @@ void main() {
     final end = DateTime.utc(2026, 1, 4);
     await db.database.writeTransaction((tx) async {
       for (var day = 1; day <= 4; day++) {
-        await history.insert(tx, ExerciseHistoryEntry(
-          id: null,
-          exerciseId: exercise,
-          sentenceId: null,
-          grade: Grade.good,
-          answeredAt: DateTime.utc(2026, 1, day),
-          status: ExerciseStatus.learning,
-        ));
+        await history.insert(
+          tx,
+          ExerciseHistoryEntry(
+            id: null,
+            exerciseId: exercise,
+            sentenceId: null,
+            grade: Grade.good,
+            answeredAt: DateTime.utc(2026, 1, day),
+            status: ExerciseStatus.learning,
+          ),
+        );
       }
     });
     await db.database.readTransaction((tx) async {

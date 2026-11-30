@@ -37,14 +37,17 @@ void main() {
     required ExerciseStatus status,
   }) async {
     await database.writeTransaction(
-      (tx) => historyDao.insert(tx, ExerciseHistoryEntry(
-        id: null,
-        exerciseId: exerciseId,
-        grade: grade,
-        answeredAt: answeredAt,
-        status: status,
-        sentenceId: null,
-      )),
+      (tx) => historyDao.insert(
+        tx,
+        ExerciseHistoryEntry(
+          id: null,
+          exerciseId: exerciseId,
+          grade: grade,
+          answeredAt: answeredAt,
+          status: status,
+          sentenceId: null,
+        ),
+      ),
     );
   }
 

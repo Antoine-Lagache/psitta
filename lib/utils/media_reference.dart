@@ -20,7 +20,6 @@ Set<String> mediaHashesInHtml(String html) {
   return {
     for (final element in fragment.querySelectorAll('[src], [poster]'))
       for (final attribute in ['src', 'poster'])
-        if (mediaHashFromUri(element.attributes[attribute]) case final String hash)
-          hash,
+        if (mediaHashFromUri(element.attributes[attribute]) case final String hash) hash,
   };
 }

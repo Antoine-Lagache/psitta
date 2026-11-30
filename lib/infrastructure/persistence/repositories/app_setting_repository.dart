@@ -30,10 +30,9 @@ final class AppSettingRepository {
       if (banks.length != 1) {
         throw StateError('Expected exactly one installed learning bank');
       }
-      final state = await LearningBankRepository(database).getStateAt(
-        tx,
-        banks.single.headCommitUid,
-      );
+      final state = await LearningBankRepository(
+        database,
+      ).getStateAt(tx, banks.single.headCommitUid);
       final ref = state.activeEntities[SettingIdentity(('default', key))];
       if (ref == null) return null;
       final change = await BankChangeDao().getById(tx, ref);

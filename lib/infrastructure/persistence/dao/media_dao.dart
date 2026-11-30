@@ -33,10 +33,10 @@ final class MediaDao {
 
   /// Relocates a file without changing its binary identity or metadata.
   Future<void> updatePath(sqlite.SqliteWriteContext tx, int id, String path) async {
-    final rows = await tx.execute(
-      'UPDATE media SET path = ? WHERE id = ? RETURNING id',
-      [path, id],
-    );
+    final rows = await tx.execute('UPDATE media SET path = ? WHERE id = ? RETURNING id', [
+      path,
+      id,
+    ]);
     if (rows.length != 1) throw StateError('Missing media: $id');
   }
 

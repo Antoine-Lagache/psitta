@@ -36,7 +36,10 @@ void main() {
     }),
     change(1, 'add content', {'content_id': 1, 'fields': []}),
     change(2, 'add sentence', {'sentence_id': 1, 'content_id': 1}),
-    change(3, 'add sentence group', {'sentence_group_id': 1, 'sentence_ids': [1]}),
+    change(3, 'add sentence group', {
+      'sentence_group_id': 1,
+      'sentence_ids': [1],
+    }),
     change(4, 'add exercise', {
       'exercise_id': 1,
       'exercise_type': 'sentence',
@@ -91,7 +94,10 @@ void main() {
         SELECT RAISE(ABORT, 'simulated failure');
       END
       """);
-    await expectLater(banks.installRoot(commit: root, changes: changes), throwsA(anything));
+    await expectLater(
+      banks.installRoot(commit: root, changes: changes),
+      throwsA(anything),
+    );
     for (final table in [
       'bank_commit',
       'bank_change',
@@ -103,17 +109,20 @@ void main() {
     }
   });
 
-  test('local preferences override the bank default without modifying the bank', () async {
-    await banks.installRoot(commit: root, changes: changes);
-    final settings = AppSettingRepository(db.database);
-    const key = 'sessions.words.new_count';
-    expect(await settings.get(key), isNull);
-    expect(await settings.getEffective(key), '4');
-    expect(await settings.getEffective('missing'), isNull);
-    await settings.set(key, '7');
-    expect(await settings.getEffective(key), '7');
-    expect(await db.countRows('bank_change'), changes.length);
-  });
+  test(
+    'local preferences override the bank default without modifying the bank',
+    () async {
+      await banks.installRoot(commit: root, changes: changes);
+      final settings = AppSettingRepository(db.database);
+      const key = 'sessions.words.new_count';
+      expect(await settings.get(key), isNull);
+      expect(await settings.getEffective(key), '4');
+      expect(await settings.getEffective('missing'), isNull);
+      await settings.set(key, '7');
+      expect(await settings.getEffective(key), '7');
+      expect(await db.countRows('bank_change'), changes.length);
+    },
+  );
 
   test('global reset preserves bank, media and local preferences', () async {
     final bankId = await banks.installRoot(commit: root, changes: changes);
@@ -130,13 +139,12 @@ void main() {
         MediaPersistence(path: 'old.ogg', mimeType: 'audio/ogg', size: 5, sha256: 'hash'),
       ),
     );
-    await db.database.writeTransaction(
-      (tx) => media.updatePath(tx, mediaId, 'new.ogg'),
-    );
+    await db.database.writeTransaction((tx) => media.updatePath(tx, mediaId, 'new.ogg'));
     final exercises = ExerciseRepository(db.database);
     final sessions = SessionRepository(db.database, exerciseRepository: exercises);
     final exercise =
-        (await exercises.getNewExercises(bankId, 1, 'sentence')).single as SentenceExercise;
+        (await exercises.getNewExercises(bankId, 1, 'sentence')).single
+            as SentenceExercise;
     final session = Session(
       exercises: [exercise],
       sessionType: SessionType.sentenceSession,

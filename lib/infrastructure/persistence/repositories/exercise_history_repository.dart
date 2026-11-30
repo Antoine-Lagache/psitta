@@ -4,7 +4,6 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 import 'package:psitta/domain/history/exercise_history_entry.dart';
 
-
 import 'package:psitta/utils/conversion/time_conversion.dart';
 
 /// Exposes persisted answer history as domain entries.

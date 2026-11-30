@@ -120,13 +120,12 @@ final class BankState {
         for (final id in payload['sentence_ids'] as List) SentenceIdentity(id as int),
       ],
       'add content' => [
-        for (final field in (payload['fields'] as List).cast<Map<String, Object?>>())
-          ...[
-            if (field['media_sha256'] case final String sha) MediaIdentity(sha),
-            if (field['value_type'] == 'html')
-              for (final hash in mediaHashesInHtml(field['text_value'] as String))
-                MediaIdentity(hash),
-          ],
+        for (final field in (payload['fields'] as List).cast<Map<String, Object?>>()) ...[
+          if (field['media_sha256'] case final String sha) MediaIdentity(sha),
+          if (field['value_type'] == 'html')
+            for (final hash in mediaHashesInHtml(field['text_value'] as String))
+              MediaIdentity(hash),
+        ],
       ],
       _ => [],
     };

@@ -68,9 +68,7 @@ class DatabaseBackupRepository {
         final rows = await backup.readTransaction((tx) async {
           final dependencies = await _snapshots.getTableDependencies(tx);
           final order = _dependencyOrder(dependencies);
-          return {
-            for (final table in order) table: await _snapshots.getRows(tx, table),
-          };
+          return {for (final table in order) table: await _snapshots.getRows(tx, table)};
         });
         await database.writeTransaction((tx) => _snapshots.replaceRows(tx, rows));
       } finally {
@@ -185,5 +183,4 @@ class DatabaseBackupRepository {
       await directory.delete(recursive: true);
     }
   }
-
 }

@@ -30,9 +30,7 @@ final class DatabaseSnapshotDao {
     final pending = <String, Set<String>>{};
     for (final table in tables) {
       final name = table['name'] as String;
-      final keys = await tx.getAll(
-        'PRAGMA foreign_key_list(${_quoteIdentifier(name)})',
-      );
+      final keys = await tx.getAll('PRAGMA foreign_key_list(${_quoteIdentifier(name)})');
       pending[name] = keys
           .map((key) => key['table'] as String)
           .where((parent) => parent != name)
@@ -52,10 +50,8 @@ final class DatabaseSnapshotDao {
     };
   }
 
-  Future<List<Map<String, dynamic>>> getRows(
-    sqlite.SqliteReadContext tx,
-    String table,
-  ) => tx.getAll('SELECT * FROM ${_quoteIdentifier(table)}');
+  Future<List<Map<String, dynamic>>> getRows(sqlite.SqliteReadContext tx, String table) =>
+      tx.getAll('SELECT * FROM ${_quoteIdentifier(table)}');
 
   /// Tables must be ordered parent-first by the caller.
   Future<void> replaceRows(
