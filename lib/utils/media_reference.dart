@@ -9,16 +9,7 @@ String? mediaHashFromUri(String? value) {
   }
   if (!value.startsWith(prefix)) return null;
   final hash = value.substring(prefix.length);
-  if (!RegExp(r'^[0-9a-fA-F]{64}/// Uses the same supported attributes as the HTML renderer.
-Set<String> mediaHashesInHtml(String html) {
-  final fragment = html_parser.parseFragment(html);
-  return {
-    for (final element in fragment.querySelectorAll('[src], [poster]'))
-      for (final attribute in ['src', 'poster'])
-        if (mediaHashFromUri(element.attributes[attribute]) case final String hash) hash,
-  };
-}
-).hasMatch(hash)) {
+  if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hash)) {
     throw const FormatException('HTML media reference must contain a SHA-256');
   }
   return hash;
