@@ -9,7 +9,6 @@ import 'package:psitta/infrastructure/persistence/database/migrations/database_m
 import 'package:psitta/infrastructure/persistence/database/sqlite_database.dart';
 import 'package:psitta/infrastructure/persistence/release/bundled_bank_builder.dart';
 import 'package:psitta/infrastructure/persistence/release/bundled_database_installer.dart';
-import 'package:psitta/infrastructure/persistence/release/character_exercise_release_importer.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
@@ -49,11 +48,14 @@ void main() {
         reference.database,
         loadAsset: (p) => File(p).readAsBytes(),
       ).importIfEmpty();
-      await CharacterExerciseReleaseImporter(
-        reference.database,
-        loadAsset: (p) => File(p).readAsBytes(),
-      ).importIfNeeded();
       final rootUid = await BundledBankBuilder().build(reference.database);
+      await reference.database.execute(
+        '''
+        INSERT INTO app_setting (key, value)
+        VALUES ('release.content_version', 'v0_3')
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        ''',
+      );
       final importMs = timer.elapsedMilliseconds;
       timer.reset();
       final installed = await owner.open();
@@ -91,7 +93,7 @@ void main() {
       expect(
         metadata['content_manifest_sha256'],
         sha256
-            .convert(await File('assets/content/v0_1/manifest.json').readAsBytes())
+            .convert(await File('assets/content/v0_3/manifest.json').readAsBytes())
             .toString(),
       );
       expect((await installed.get('PRAGMA integrity_check')).values.single, 'ok');
@@ -210,7 +212,7 @@ void main() {
     expect(await File(path).exists(), isTrue);
   });
 
-  test('existing empty database uses the recoverable legacy importer', () async {
+  test('existing empty database can install the v0.3 corpus', () async {
     final legacy = await PersistenceTestDatabase.create();
     try {
       final existing = SqliteDatabase(

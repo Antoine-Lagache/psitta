@@ -5,10 +5,11 @@ données utilisateur. La migration v3 crée maintenant `exercise_progress` et
 `sentence_instance_progress`, puis ajoute des références nullable vers la
 progression aux tables SRS, historique et session. Ces références restent
 nullable et les anciennes colonnes restent présentes pour garder l'application
-0.2 fonctionnelle pendant la transition. Le fichier SQL associé donne la forme
-finale cible ; la prochaine étape remplira les références et retirera les
-colonnes legacy. Les tables de banque sont créées sans les validations métier
-supprimées du SQL.
+compatible pendant la transition. La migration de contenu v0.3 remplit ces
+références et rattache les anciennes sessions au commit officiel. Les colonnes
+legacy restent temporairement présentes ; leur suppression appartient à une
+étape ultérieure de normalisation. Les tables de banque sont créées sans les
+validations métier supprimées du SQL.
 
 ## Principes retenus
 
@@ -387,17 +388,20 @@ contenus seront représentés par les changements de banque :
 `exercise_history`, `active_session_exercise` et `session_result` sont
 conservées avec les nouvelles références décrites plus haut.
 
-## Points à vérifier dans l'implémentation
+## Migration du corpus v0.3
 
-1. L'importeur 0.2 perd les identifiants `exercise_id` des fichiers source et
-   stocke des identifiants SQLite auto-incrémentés. La migration doit établir
-   explicitement une correspondance portable avant de remplir
-   `exercise_progress`.
-2. Les anciennes lignes de `session_result` doivent être rattachées à la banque
-   et au commit initial sans perdre les résultats ni les sessions en cours.
-3. Le backup/restauration doit conserver commits figés, références aux commits
-   précédents et progressions, y compris lors d'une restauration atomique.
-4. Les insertions de média doivent être dédupliquées par SHA-256 dans les DAO.
+La migration v0.3 sauvegarde d'abord les lignes utilisateur dans des tables de
+reprise persistantes, puis remplace le contenu et reconstruit la banque racine.
+Les exercices hérités sont associés aux nouveaux par type et rang dans le
+corpus. Les phrases sont associées par rang de groupe puis rang d'instance. La
+migration vérifie les effectifs avant de restaurer les SRS, l'historique, la
+progression phrase, les résultats et les exercices de sessions à reprendre.
+Tout écart interrompt la restauration sans supprimer la sauvegarde de reprise.
+Les préférences et statistiques quotidiennes restent dans `app_setting`.
+
+Les backups de schéma antérieur passent d'abord par les migrations SQLite, puis
+la migration de contenu est exécutée après restauration. Le snapshot livré aux
+nouvelles installations contient déjà le corpus v0.3 et son commit racine.
 ## Décisions de format validées pour la 0.3
 
 - `format_version = 1` dans `bank_commit` versionne le format des payloads, indépendamment de l'UID du commit. Un lecteur refuse un format inconnu plutôt que de l'interpréter approximativement.

@@ -11,7 +11,7 @@ import 'support/persistence_test_database.dart';
 
 void main() {
   test(
-    'fresh install imports both sides and every sentence; reopening is idempotent',
+    'fresh install imports v0.3 exercises, HTML and audio catalog idempotently',
     () async {
       final db = await PersistenceTestDatabase.create();
       try {
@@ -21,14 +21,16 @@ void main() {
         ).importIfEmpty();
 
         expect(await importRelease(), isTrue);
-        expect(await db.countRows('exercise'), 2677);
+        expect(await db.countRows('exercise'), 2986);
         expect(await db.countRows('word_exercise'), 1297);
         expect(await db.countRows('sentence_exercise'), 1380);
         expect(await db.countRows('sentence_group'), 1380);
         expect(await db.countRows('sentence_instance'), 3452);
         expect(await db.countRows('sentence_state'), 3452);
-        expect(await db.countRows('content'), 4749);
-        expect(await db.countRows('field_value'), 9498);
+        expect(await db.countRows('character_exercise'), 309);
+        expect(await db.countRows('media'), 4905);
+        expect(await db.countRows('content'), 5058);
+        expect(await db.countRows('field_value'), 10116);
 
         final firstWord = await ExerciseDao(db.database).getById(1);
         expect(firstWord, isA<WordExercisePersistence>());
@@ -108,8 +110,8 @@ void main() {
 
         await db.reopen();
         expect(await importRelease(), isFalse);
-        expect(await db.countRows('exercise'), 2677);
-        expect(await db.countRows('field_value'), 9498);
+        expect(await db.countRows('exercise'), 2986);
+        expect(await db.countRows('field_value'), 10116);
       } finally {
         await db.dispose();
       }

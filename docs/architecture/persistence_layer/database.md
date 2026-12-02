@@ -92,14 +92,16 @@ converts all retained history grades to the four FSRS rating codes. This keeps
 the Psitta 0.2.0 data migration in one versioned, atomic step. The runner
 applies each migration in a transaction and advances `user_version` atomically.
 The project uses one migration file/class for each database schema version;
-all schema and data changes required by a version belong in that migration.
-V2 covers Psitta 0.2.0, and there is no V3 migration at present. A future
-schema-changing version will receive the next migration file. Future schema
-changes must be added as new ordered migrations rather than by editing
-databases that may already exist.
+all schema changes required by a version belong in that migration. V2 covers
+Psitta 0.2.0 and V3 adds the transitional bank, media and progress schema. The
+separate v0.3 corpus migration runs after schema migration because it must read
+the packaged release data. It durably snapshots learner state, replaces the
+corpus, rebuilds the frozen bank root, and restores progress before the app
+services are created. Future schema changes must be added as new ordered
+migrations rather than by editing databases that may already exist.
 
-Initial release content is built into a bundled database using this same migration
-registry and the release importer. See [bundled database generation](../../content/bundled_database.md)
-for regeneration, installation recovery, and future schema/content updates.
-`AppDependencies` retains the transactional importer only as a recovery path for
-an existing empty database. Development sample seeding is separate and explicit.
+Initial v0.3 release content is built into a bundled database using this same
+migration registry and the release importer. See
+[bundled database generation](../../content/bundled_database.md) for
+regeneration, installation recovery, and future schema/content updates.
+Development sample seeding is separate and explicit.

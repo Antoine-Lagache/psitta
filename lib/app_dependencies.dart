@@ -8,9 +8,8 @@ import 'package:psitta/application/controllers/statistic_controller.dart';
 import 'package:psitta/application/startup/content_release_state.dart';
 import 'package:psitta/infrastructure/persistence/database/sqlite_database.dart';
 import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
-import 'package:psitta/infrastructure/persistence/release/character_exercise_release_importer.dart';
-import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
 import 'package:psitta/infrastructure/persistence/release/released_content_installer.dart';
+import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
 import 'package:psitta/infrastructure/persistence/repositories/content_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
@@ -76,11 +75,9 @@ class AppDependencies {
     final database = SqliteDatabase();
     await database.open();
     try {
-      await ReleaseContentImporter(database.database).importIfEmpty();
+      await ReleaseContentMigration(database.database).migrateIfNeeded();
       final dependencies = AppDependencies._(database);
-      dependencies.contentReleaseState = ContentReleaseState(
-        CharacterExerciseReleaseImporter(database.database).importIfNeeded(),
-      );
+      dependencies.contentReleaseState = ContentReleaseState(Future.value(false));
       return dependencies;
     } on Object {
       await database.close();

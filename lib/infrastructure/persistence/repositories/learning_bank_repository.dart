@@ -132,7 +132,8 @@ final class LearningBankRepository {
     await _changes.insertAll(tx, ordered);
     final bankId = await _banks.insert(tx, commit.uid);
     final progressDao = ExerciseProgressDao();
-    final srsDao = SrsStateDao();
+    final srsColumns = await tx.getAll('PRAGMA table_info(srs_state)');
+    final hasLegacyExerciseId = srsColumns.any((column) => column['name'] == 'exercise_id');
     for (final entry in state.activeEntities.entries) {
       if (entry.key is! ExerciseIdentity) continue;
       final progressId = await progressDao.insert(
@@ -140,7 +141,26 @@ final class LearningBankRepository {
         bankId,
         ExerciseId(entry.value.value),
       );
-      await srsDao.insert(tx, progressId, SRSState(exerciseId: progressId));
+      if (hasLegacyExerciseId) {
+        // During the v0.3 transition, srs_state still has its legacy
+        // exercise_id primary key. Link that freshly imported row to the new
+        // progress identity instead of inserting a second SRS row.
+        final linked = await tx.execute(
+          '''
+          UPDATE srs_state SET exercise_progress_id = ?
+          WHERE exercise_id = ?
+          RETURNING exercise_progress_id
+          ''',
+          [progressId.value, entry.key.value],
+        );
+        if (linked.length != 1) {
+          throw StateError(
+            'Missing initial SRS row for exercise ${entry.key.value}',
+          );
+        }
+      } else {
+        await SrsStateDao().insert(tx, progressId, SRSState(exerciseId: progressId));
+      }
     }
     return bankId;
   }
