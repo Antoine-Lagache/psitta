@@ -3,9 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psitta/infrastructure/persistence/database/migration_registry.dart';
-import 'package:psitta/infrastructure/persistence/database/migration_runner.dart';
-import 'package:psitta/infrastructure/persistence/database/migrations/v1_initial_schema.dart';
-import 'package:psitta/infrastructure/persistence/database/migrations/v2_schema.dart';
 import 'package:psitta/infrastructure/persistence/database/psitta_sqlite_open_factory.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
@@ -27,65 +24,16 @@ const _word = 5;
 const _sentenceExercise = 1302;
 const _firstKana = 2678;
 
-/// A 0.1 learner database: the committed schema fixture with the full corpus.
-Future<(Directory, sqlite.SqliteDatabase)> _openV1Copy() async {
+/// A copy of a committed schema fixture: `v1` is a 0.1 database with its
+/// corpus, `v2` a 0.2 database with the corpus and the kana. Neither holds
+/// learner data.
+Future<(Directory, sqlite.SqliteDatabase)> _openCopy(String fixture) async {
   final directory = await Directory.systemTemp.createTemp('psitta_v03_migration_');
   final path = '${directory.path}/psitta.db';
-  await File('assets/database/history/v1.db').copy(path);
+  await File('assets/database/history/$fixture.db').copy(path);
   final db = sqlite.SqliteDatabase.withFactory(PsittaSqliteOpenFactory(path: path));
   await db.initialize();
   return (directory, db);
-}
-
-/// Adds the 0.2 kana exactly as the 0.2 character importer did.
-Future<void> _installV02Kana(sqlite.SqliteDatabase db) async {
-  final rows = const LineSplitter()
-      .convert(
-        utf8.decode(
-          gzip.decode(
-            await File('assets/content/v0_2/character_exercises.jsonl.gz').readAsBytes(),
-          ),
-        ),
-      )
-      .where((line) => line.isNotEmpty)
-      .map((line) => jsonDecode(line) as Map<String, dynamic>);
-  await db.writeTransaction((tx) async {
-    Future<int> insert(String sql, [List<Object?> args = const []]) async =>
-        (await tx.execute('$sql RETURNING id', args)).single['id'] as int;
-    final front = await insert(
-      "INSERT INTO field_definition (value_type, side) VALUES ('html', 'front')",
-    );
-    final back = await insert(
-      "INSERT INTO field_definition (value_type, side) VALUES ('html', 'back')",
-    );
-    for (final row in rows) {
-      final content = await insert('INSERT INTO content DEFAULT VALUES');
-      for (final (definition, key) in [(front, 'front_html'), (back, 'back_html')]) {
-        await tx.execute(
-          '''
-          INSERT INTO field_value (content_id, field_definition_id, text_value, display_order)
-          VALUES (?, ?, ?, 0)
-          ''',
-          [content, definition, row[key]],
-        );
-      }
-      final exercise = await insert(
-        "INSERT INTO exercise (type, training_count_max) VALUES ('character', 0)",
-      );
-      await tx.execute(
-        'INSERT INTO character_exercise (exercise_id, content_id) VALUES (?, ?)',
-        [exercise, content],
-      );
-      await tx.execute(
-        '''
-        INSERT INTO srs_state (exercise_id, state, step, stability, difficulty, due, last_review)
-        SELECT ?, state, step, stability, difficulty, due, last_review
-        FROM srs_state WHERE exercise_id = 1
-        ''',
-        [exercise],
-      );
-    }
-  });
 }
 
 /// Learner activity on a word, a sentence group and a kana, with an
@@ -189,15 +137,13 @@ void main() {
   late Directory directory;
   late sqlite.SqliteDatabase db;
 
-  setUp(() async => (directory, db) = await _openV1Copy());
+  setUp(() async => (directory, db) = await _openCopy('v2'));
   tearDown(() async {
     await db.close();
     await directory.delete(recursive: true);
   });
 
   test('a 0.2 learner keeps FSRS, history, sentence progress and sessions', () async {
-    await MigrationRunner(migrations: [V1InitialSchema(), V2Schema()]).migrate(db);
-    await _installV02Kana(db);
     final instance = await _addV02LearnerData(db);
     final instanceFront = await _legacyFront(db, instance);
 
@@ -314,6 +260,9 @@ void main() {
   });
 
   test('a 0.1 learner who skipped 0.2 receives fresh kana progress', () async {
+    await db.close();
+    await directory.delete(recursive: true);
+    (directory, db) = await _openCopy('v1');
     await db.execute(
       "INSERT INTO exercise_history (id, exercise_id, grade, answered_at, status) "
       "VALUES (1, 3, 4, '2026-10-25T08:00:00.000Z', 2)",
@@ -340,7 +289,6 @@ void main() {
   });
 
   test('a content mismatch changes nothing and the migration can be retried', () async {
-    await MigrationRunner(migrations: [V1InitialSchema(), V2Schema()]).migrate(db);
     await _addV02LearnerData(db);
     final frontId = (await db.get('''
           SELECT fv.id FROM word_exercise we
@@ -387,8 +335,6 @@ void main() {
   });
 
   test('restoring a 0.2 backup migrates it before replacing the database', () async {
-    await MigrationRunner(migrations: [V1InitialSchema(), V2Schema()]).migrate(db);
-    await _installV02Kana(db);
     await _addV02LearnerData(db);
     final backupFile = '${directory.path}/backup.db';
     await db.writeLock((tx) => tx.execute('VACUUM INTO ?', [backupFile]));

@@ -37,7 +37,8 @@ flutter test [path]
   `ReleaseContentMigration` attaches it to the bank and drops them (one transaction).
 - `docs/architecture/database_schema_v0.3.sql` is executed by tests (`createTarget()`); changing it
   changes test fixtures — keep it consistent with the migrations.
-- `assets/database/history/*.db` are frozen schema fixtures: never modify; add a new one per version.
+- `assets/database/history/*.db` are the frozen databases shipped by each release (content, no
+  learner data), used by migration tests: never modify; add one per release (see its README).
 - Generated `psitta.db.gz` and its manifest are git-ignored; `bundled_database_test` detects stale snapshots.
 
 ## Content & media
