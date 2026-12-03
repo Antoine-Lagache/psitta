@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:psitta/application/startup/content_release_state.dart';
 import 'package:psitta/application/controllers/progress_controller.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/controllers/settings_controller.dart';
@@ -19,7 +18,6 @@ class MainScreen extends StatefulWidget {
   final StatisticController statisticController;
   final SettingsController settingsController;
   final ContentRenderer contentRenderer;
-  final ContentReleaseState contentReleaseState;
   final ValueNotifier<AppThemeVariant>? themeVariant;
 
   const MainScreen({
@@ -28,7 +26,6 @@ class MainScreen extends StatefulWidget {
     required this.statisticController,
     required this.settingsController,
     required this.contentRenderer,
-    required this.contentReleaseState,
     this.themeVariant,
     super.key,
   });
@@ -105,7 +102,6 @@ class _MainScreenState extends State<MainScreen> {
           key: const ValueKey('home'),
           sessionController: widget.sessionController,
           contentRenderer: widget.contentRenderer,
-          contentReleaseState: widget.contentReleaseState,
           characterSessionsEnabled: _characterSessionsEnabled,
           refreshSignal: _homeRefreshSignal,
         ),

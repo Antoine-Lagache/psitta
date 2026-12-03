@@ -7,7 +7,23 @@ class StartupScreen extends StatelessWidget {
 
   const StartupScreen._({required Widget content, super.key}) : _content = content;
 
-  const StartupScreen.loading({super.key}) : _content = const CircularProgressIndicator();
+  StartupScreen.loading({bool updatingContent = false, super.key})
+    : _content = updatingContent
+          ? const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 24),
+                Text('Updating learning content…', textAlign: TextAlign.center),
+                SizedBox(height: 8),
+                Text(
+                  'This happens once after an update and can take a moment. '
+                  'Your progress is kept.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            )
+          : const CircularProgressIndicator();
 
   factory StartupScreen.failure({
     required Object error,

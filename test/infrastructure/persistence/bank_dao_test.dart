@@ -80,6 +80,48 @@ void main() {
     });
   });
 
+  test('reuses the state of a frozen commit but rebuilds an editable one', () async {
+    final repository = LearningBankRepository(db.database);
+    await db.database.writeTransaction((tx) async {
+      await repository.insertCommit(
+        tx,
+        commit: BankCommit(uid: root, parentUid: null, isFrozen: true),
+        changes: [metadata(), setting(root, 1)],
+      );
+      await repository.insertCommit(
+        tx,
+        commit: BankCommit(uid: child, parentUid: root, isFrozen: false),
+        changes: [],
+      );
+    });
+    Future<Object> state(CommitUid uid) =>
+        db.database.readTransaction((tx) => repository.getStateAt(tx, uid));
+
+    // Another repository on the same connection shares the cached state.
+    final frozen = await state(root);
+    expect(
+      await db.database.readTransaction(
+        (tx) => LearningBankRepository(db.database).getStateAt(tx, root),
+      ),
+      same(frozen),
+    );
+
+    final draft = await state(child);
+    await db.database.writeTransaction(
+      (tx) => repository.appendChanges(tx, child, [
+        setting(child, 1, previous: setting(root, 1).ref),
+      ]),
+    );
+    final edited = await state(child);
+    expect(edited, isNot(same(draft)));
+    expect(
+      (await db.database.readTransaction(
+        (tx) => repository.getStateAt(tx, child),
+      )).activeEntities.values,
+      contains(BankChangeRef(commitUid: child, changeId: 1)),
+    );
+  });
+
   test('draft changes reject duplicate identities and frozen edits', () async {
     await db.database.writeTransaction((tx) async {
       await commits.insert(tx, BankCommit(uid: root, parentUid: null, isFrozen: false));

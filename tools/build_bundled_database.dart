@@ -5,12 +5,12 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psitta/infrastructure/persistence/database/migration_registry.dart';
 import 'package:psitta/infrastructure/persistence/database/psitta_sqlite_open_factory.dart';
-import 'package:psitta/infrastructure/persistence/release/bundled_bank_builder.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
+import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 /// Run with flutter test tools/build_bundled_database.dart.
-/// Uses the real migrations, importer, DAOs, and initial domain state.
+/// Uses the real migrations and the same content installation as the app.
 void main() {
   test('build the bundled SQLite snapshot', () async {
     const outputPath = String.fromEnvironment(
@@ -26,19 +26,15 @@ void main() {
     try {
       await database.initialize();
       await createMigrationRunner().migrate(database);
-      await ReleaseContentImporter(
+      await ReleaseContentMigration(
         database,
-        loadAsset: (path) => File(path).readAsBytes(),
-      ).importIfEmpty();
-      final rootUid = await BundledBankBuilder().build(database);
-      await database.writeTransaction((tx) async {
-        await tx.execute(
-          '''
-          INSERT INTO app_setting (key, value) VALUES ('release.content_version', 'v0_3')
-          ON CONFLICT(key) DO UPDATE SET value = excluded.value
-          ''',
-        );
-      });
+        importer: ReleaseContentImporter(loadAsset: (path) => File(path).readAsBytes()),
+      ).migrateIfNeeded();
+      final rootUid =
+          (await database.get(
+                'SELECT head_commit_uid FROM learning_bank',
+              ))['head_commit_uid']
+              as String;
       expect((await database.get('SELECT COUNT(*) FROM bank_commit')).values.single, 1);
       expect((await database.get('SELECT COUNT(*) FROM learning_bank')).values.single, 1);
       expect((await database.get('PRAGMA integrity_check')).values.single, 'ok');
@@ -55,7 +51,7 @@ void main() {
       final metadata = {
         'format_version': 1,
         'database_version': version,
-        'bank_root_uid': rootUid.value,
+        'bank_root_uid': rootUid,
         'database_bytes': bytes.length,
         'database_sha256': sha256.convert(bytes).toString(),
         'gzip_sha256': sha256.convert(compressed).toString(),

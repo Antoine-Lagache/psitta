@@ -14,7 +14,14 @@ Content is loaded by exact ContentId. Exercise selection uses a learning bank
 and shares its BankState across a batch. Sessions retain their original bank
 and commit context. Progress resets preserve editorial content and preferences.
 
-The legacy schema remains available to migration and release conversion only.
+Runtime repositories only use the 0.3 schema. The 0.2 tables exist only
+transiently, under the `legacy_` prefix, until the release content migration
+attaches their learner data to the bank.
+
+`LearningBankRepository.getStateAt` rebuilds the editorial state by reading and
+decoding every change of the commit chain. The state of a frozen commit cannot
+change, so it is cached per database connection; an editable commit is always
+rebuilt. Settings and session selection rely on this cache.
 
 ### Bank installation and session snapshots
 

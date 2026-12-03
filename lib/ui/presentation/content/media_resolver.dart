@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -52,7 +53,8 @@ class MediaResolver {
       try {
         return await _writeAssetFile(uri, expectedSha256);
       } on Object {
-        _assetFiles.remove(uri);
+        // Forget the failed attempt so a later render can retry it.
+        unawaited(_assetFiles.remove(uri));
         rethrow;
       }
     });
@@ -66,7 +68,9 @@ class MediaResolver {
       throw FormatException('Bundled media checksum mismatch: $expectedSha256');
     }
     final temporaryDirectory = await getTemporaryDirectory();
-    final directory = Directory('${temporaryDirectory.path}${Platform.pathSeparator}psitta-media');
+    final directory = Directory(
+      '${temporaryDirectory.path}${Platform.pathSeparator}psitta-media',
+    );
     await directory.create(recursive: true);
     final target = File('${directory.path}${Platform.pathSeparator}$expectedSha256.ogg');
     if (await target.exists()) {

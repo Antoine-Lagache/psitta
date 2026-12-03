@@ -77,14 +77,15 @@ current MVP boundaries; repository interfaces have not been introduced.
 
 `AppDependencies` is the composition root. It opens the database (installing the
 bundled snapshot on a fresh installation), applies schema migrations, and runs
-`ReleaseContentImporter.importIfEmpty()` as recovery for an existing empty
-database. This applies to debug and release builds. It then constructs the
-repositories, controllers, and content renderer and owns the database lifetime.
-Synthetic development seeding is separate and never called by normal startup.
+`ReleaseContentMigration.migrateIfNeeded()`, which installs the v0.3 bank in an
+existing database that lacks it and carries 0.1/0.2 progress over. This applies
+to debug and release builds. It then constructs the repositories, controllers,
+and content renderer and owns the database lifetime.
 
 `main.dart` starts `PsittaApp`, whose root `MaterialApp` displays
 `PsittaBootstrap`. The bootstrap creates `AppDependencies`, displays loading or
-retryable failure states during initialization, and keeps the container alive
+retryable failure states during initialization (with an explanation while the
+content migration runs after an upgrade), and keeps the container alive
 while the ready UI is mounted. It disposes the container with the widget. The
 ready state builds `MainScreen`, which shares the long-lived session and
 statistics controllers and content renderer with its feature screens.

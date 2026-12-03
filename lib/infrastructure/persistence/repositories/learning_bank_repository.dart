@@ -1,7 +1,6 @@
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_entity_identity.dart';
-import 'package:psitta/domain/srs/srs_state.dart';
 import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/srs_state_dao.dart';
 import 'package:psitta/domain/learning_bank/learning_bank.dart';
@@ -41,10 +40,25 @@ final class LearningBankRepository {
   }
 
   /// Uses the caller's read context so reconstruction shares the same snapshot.
+  ///
+  /// A frozen commit and its ancestors can no longer change, so their state is
+  /// built once per database connection. Reconstruction reads and decodes every
+  /// change of the bank, which is too slow to repeat for each setting or
+  /// session lookup.
   Future<BankState> getStateAt(sqlite.SqliteReadContext tx, CommitUid head) async {
+    final cache = _frozenStates[database] ??= {};
+    final cached = cache[head];
+    if (cached != null) return cached;
     final ancestry = await _commits.getAncestry(tx, head);
-    return BankState.build(ancestry.reversed, (uid) => _changes.getByCommit(tx, uid));
+    final state = await BankState.build(
+      ancestry.reversed,
+      (uid) => _changes.getByCommit(tx, uid),
+    );
+    if (ancestry.first.isFrozen) cache[head] = state;
+    return state;
   }
+
+  static final _frozenStates = Expando<Map<CommitUid, BankState>>();
 
   /// Persists a complete commit after validating its effective editorial state.
   /// The caller owns the transaction.
@@ -106,7 +120,6 @@ final class LearningBankRepository {
   }
 
   /// Installs the official frozen root with fresh local progress atomically.
-  /// Intended for the target schema; migration can reuse the transaction API.
   Future<LearningBankId> installRoot({
     required BankCommit commit,
     required Iterable<BankChange> changes,
@@ -131,37 +144,11 @@ final class LearningBankRepository {
     await _commits.insert(tx, commit);
     await _changes.insertAll(tx, ordered);
     final bankId = await _banks.insert(tx, commit.uid);
-    final progressDao = ExerciseProgressDao();
-    final srsColumns = await tx.getAll('PRAGMA table_info(srs_state)');
-    final hasLegacyExerciseId = srsColumns.any((column) => column['name'] == 'exercise_id');
-    for (final entry in state.activeEntities.entries) {
-      if (entry.key is! ExerciseIdentity) continue;
-      final progressId = await progressDao.insert(
-        tx,
-        bankId,
-        ExerciseId(entry.value.value),
-      );
-      if (hasLegacyExerciseId) {
-        // During the v0.3 transition, srs_state still has its legacy
-        // exercise_id primary key. Link that freshly imported row to the new
-        // progress identity instead of inserting a second SRS row.
-        final linked = await tx.execute(
-          '''
-          UPDATE srs_state SET exercise_progress_id = ?
-          WHERE exercise_id = ?
-          RETURNING exercise_progress_id
-          ''',
-          [progressId.value, entry.key.value],
-        );
-        if (linked.length != 1) {
-          throw StateError(
-            'Missing initial SRS row for exercise ${entry.key.value}',
-          );
-        }
-      } else {
-        await SrsStateDao().insert(tx, progressId, SRSState(exerciseId: progressId));
-      }
-    }
+    final progressIds = await ExerciseProgressDao().insertAll(tx, bankId, [
+      for (final entry in state.activeEntities.entries)
+        if (entry.key is ExerciseIdentity) ExerciseId(entry.value.value),
+    ]);
+    await SrsStateDao().insertNew(tx, progressIds);
     return bankId;
   }
 }

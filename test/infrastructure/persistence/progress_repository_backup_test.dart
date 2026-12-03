@@ -21,13 +21,7 @@ void main() {
   tearDown(() => testDatabase.dispose());
 
   test('restores a backup repeatedly and preserves relational integrity', () async {
-    await testDatabase.insertContent();
-    await testDatabase.database.execute(
-      "INSERT INTO exercise (id, type, training_count_max) VALUES (1, 'word', 0)",
-    );
-    await testDatabase.database.execute(
-      'INSERT INTO word_exercise (exercise_id, content_id) VALUES (1, 1)',
-    );
+    await testDatabase.insertMedia();
     await testDatabase.database.execute(
       "INSERT INTO bank_commit (uid, parent_uid, is_frozen) VALUES ('root', NULL, 0)",
     );
@@ -62,44 +56,43 @@ void main() {
       "INSERT INTO learning_bank (id, head_commit_uid) VALUES (1, 'child')",
     );
     final backup = await repository.createDatabaseBackup();
-    await testDatabase.insertContent();
+    await testDatabase.insertMedia();
 
     await repository.restoreDatabaseBackup(backup, allowMigration: false);
-    expect(await testDatabase.countRows('content'), 1);
-    expect(await testDatabase.countRows('word_exercise'), 1);
+    expect(await testDatabase.countRows('media'), 1);
     expect(await testDatabase.countRows('bank_commit'), 2);
     expect(await testDatabase.countRows('bank_change'), 2);
     expect(await testDatabase.countRows('learning_bank'), 1);
     expect(await testDatabase.database.getAll('PRAGMA foreign_key_check'), isEmpty);
 
     await repository.restoreDatabaseBackup(backup, allowMigration: false);
-    expect(await testDatabase.countRows('content'), 1);
+    expect(await testDatabase.countRows('media'), 1);
     expect(await testDatabase.database.getAll('PRAGMA foreign_key_check'), isEmpty);
   });
 
   test('rejects an invalid backup without changing the active database', () async {
-    await testDatabase.insertContent();
+    await testDatabase.insertMedia();
 
     await expectLater(
       repository.inspectDatabaseBackup(Uint8List.fromList([1, 2, 3])),
       throwsFormatException,
     );
 
-    expect(await testDatabase.countRows('content'), 1);
+    expect(await testDatabase.countRows('media'), 1);
   });
   test('rolls back deletions if an insert fails during restoration', () async {
-    await testDatabase.insertContent();
+    await testDatabase.insertMedia();
     await testDatabase.database.execute(
-      "CREATE TRIGGER reject_restore BEFORE INSERT ON content "
+      "CREATE TRIGGER reject_restore BEFORE INSERT ON media "
       "WHEN NEW.id = 1 BEGIN SELECT RAISE(ABORT, 'injected failure'); END",
     );
     final backup = await repository.createDatabaseBackup();
-    await testDatabase.insertContent();
+    await testDatabase.insertMedia();
     await expectLater(
       repository.restoreDatabaseBackup(backup, allowMigration: false),
       throwsA(isA<Exception>()),
     );
-    expect(await testDatabase.countRows('content'), 2);
+    expect(await testDatabase.countRows('media'), 2);
     await testDatabase.database.writeLock((tx) async {
       expect((await tx.get('PRAGMA foreign_keys'))['foreign_keys'], 1);
     });

@@ -92,7 +92,8 @@ CREATE TABLE session_result (
   id INTEGER PRIMARY KEY,
   session_type_index INTEGER NOT NULL,
   number_unique_exercises_completed INTEGER NOT NULL,
-  total_time_spent_microseconds INTEGER NOT NULL DEFAULT 0,
+  total_time_spent_microseconds INTEGER NOT NULL DEFAULT 0
+    CHECK (total_time_spent_microseconds >= 0),
   started_at TEXT,
   end_at TEXT,
   learning_bank_id INTEGER NOT NULL,

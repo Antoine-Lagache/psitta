@@ -26,7 +26,9 @@ flowchart TD
 Material 3 theme. `PsittaBootstrap` creates `AppDependencies` asynchronously
 and represents three startup states:
 
-- loading displays a progress indicator;
+- loading displays a progress indicator; when `AppDependencies` reports that
+  the release content migration is about to run, it also explains that content
+  is being updated once and that progress is kept;
 - failure displays a retry action and includes the underlying exception only
   in debug mode;
 - ready builds `MainScreen` with the shared `SessionController`,
@@ -94,8 +96,9 @@ operation is running to prevent duplicate submissions.
 
 ## Statistics
 
-`StatisticsScreen` loads today’s and all-time session and exercise aggregates
-in parallel. The four controller calls use independent SQLite read transactions; they do not
+`StatisticsScreen` loads today’s and all-time session and exercise aggregates,
+progress counts by exercise type, and the daily streak in parallel. These
+controller calls use independent SQLite read transactions; they do not
 form one strict shared database snapshot. This is acceptable for the MVP, but a
 single repository operation would be required if cross-aggregate snapshot
 consistency became necessary.
@@ -115,7 +118,10 @@ local midnight on a daylight-saving transition day.
 
 ## Settings and About
 
-Settings is intentionally a placeholder for the MVP. It links to `AboutScreen`,
+Settings selects the theme, shows or hides kana sessions, sets the session
+limits, resets all progress, and saves or restores a database backup. Restoring
+an older backup migrates it, learning content included, before replacing the
+active database. Settings also links to `AboutScreen`,
 which presents application information and opens `https://psitta.net` and the
 GitHub repository in an external application. Link failures are caught and
 shown in a dialog whose message, URI, and caught exception are selectable.
@@ -155,6 +161,12 @@ the fragment, finds `src` and `poster` attributes, asks `ContentController` for
 the corresponding media record, and replaces the internal reference with a
 local file URI.
 
+Bundled audio stays in the application's Flutter assets; its media record has an
+`asset://` path. On first use, `MediaResolver` copies the asset into
+`<temporary directory>/psitta-media/<sha256>.ogg`, after checking its SHA-256,
+because the audio engine reads files. The copy is reused while it exists and is
+recreated if the operating system clears the temporary directory.
+
 Only simple `src` and `poster` attributes are supported. URI-list attributes
 such as `srcset` are intentionally not resolved, and a missing media hash is an
 error.
@@ -193,7 +205,6 @@ Audio and external-link errors have their own selectable presentation.
 
 ## Current limits
 
-- Settings contains no configurable values in the MVP.
 - Card transitions have no animation.
 - The audio row has a fixed 160-pixel slider and is not yet adapted for very
   narrow layouts.
@@ -203,5 +214,5 @@ Audio and external-link errors have their own selectable presentation.
   because persistence uses native SQLite and `dart:io`. The build workflow
   generates Windows, macOS and iOS wrappers; successful compilation and manual
   device validation are tracked separately. See [native builds](../../releases/builds.md).
-- Audio playback is implemented, but the frozen corpus has no audio assets
-  and the application does not synthesize speech.
+- Audio comes only from the bundled, pre-generated files; the application does
+  not synthesize speech.

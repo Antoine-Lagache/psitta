@@ -64,14 +64,18 @@ final class DatabaseSnapshotDao {
       await tx.execute('DELETE FROM ${_quoteIdentifier(table)}');
     }
     for (final entry in rows.entries) {
-      for (final row in entry.value) {
-        final columns = row.keys.map(_quoteIdentifier).join(', ');
-        final placeholders = List.filled(row.length, '?').join(', ');
-        await tx.execute(
-          'INSERT INTO ${_quoteIdentifier(entry.key)} ($columns) VALUES ($placeholders)',
-          row.values.toList(),
-        );
-      }
+      if (entry.value.isEmpty) continue;
+      // Rows of one table share their columns: insert them in one batch, as a
+      // round trip to the SQLite isolate per row is far slower.
+      final names = entry.value.first.keys.toList();
+      final columns = names.map(_quoteIdentifier).join(', ');
+      final placeholders = List.filled(names.length, '?').join(', ');
+      await tx.executeBatch(
+        'INSERT INTO ${_quoteIdentifier(entry.key)} ($columns) VALUES ($placeholders)',
+        [
+          for (final row in entry.value) [for (final name in names) row[name]],
+        ],
+      );
     }
     if (!await areForeignKeysValid(tx)) {
       throw const FormatException('The backup contains invalid references.');

@@ -1,20 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
-import 'package:psitta/infrastructure/persistence/dao/content_dao.dart';
-import 'package:psitta/infrastructure/persistence/dao/exercise_dao.dart';
-import 'package:psitta/infrastructure/persistence/dao/field_definition_dao.dart';
-import 'package:psitta/infrastructure/persistence/dao/sentence_group_dao.dart';
-import 'package:psitta/infrastructure/persistence/mappers/exercise/character_exercise_mapper.dart';
-import 'package:psitta/infrastructure/persistence/mappers/exercise/sentence_exercise_mapper.dart';
-import 'package:psitta/infrastructure/persistence/mappers/exercise/word_exercise_mapper.dart';
-import 'package:psitta/infrastructure/persistence/mappers/sentence_mapper.dart';
-import 'package:psitta/infrastructure/persistence/models/content/content_persistence.dart';
-import 'package:psitta/infrastructure/persistence/models/field_definition/field_definition_persistence.dart';
-import 'package:psitta/infrastructure/persistence/models/sentence/sentence_group_persistence.dart';
 import 'package:psitta/utils/media_reference.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
@@ -25,13 +13,18 @@ const _wordFile = 'word_exercises.jsonl.gz';
 const _sentenceFile = 'sentence_exercises.jsonl.gz';
 const _characterFile = 'character_exercises.jsonl.gz';
 
-final class _PreparedV03Release {
+/// The validated v0.3 corpus, in source order.
+///
+/// Rows keep the packaged JSON shape: `front_html`/`back_html` for words and
+/// characters, and an `instances` list of such rows for sentence groups.
+final class ReleaseCorpus {
+  /// Media metadata keyed by SHA-256, as listed in the content manifest.
   final Map<String, dynamic> media;
   final List<Map<String, dynamic>> words;
   final List<Map<String, dynamic>> sentences;
   final List<Map<String, dynamic>> characters;
 
-  const _PreparedV03Release({
+  const ReleaseCorpus({
     required this.media,
     required this.words,
     required this.sentences,
@@ -39,17 +32,16 @@ final class _PreparedV03Release {
   });
 }
 
-/// Installs the complete frozen v0.3 corpus, including its audio catalog.
+/// Loads the packaged v0.3 corpus and registers its media files.
 ///
-/// New and migrated databases use the same importer. Replacing an existing
-/// corpus is coordinated by [ReleaseContentMigration], which snapshots user
-/// progress before clearing the legacy content tables.
+/// Every archive is checked against the manifest before anything is written.
+/// Installation and progress migration are coordinated by
+/// `ReleaseContentMigration`.
 final class ReleaseContentImporter {
-  final sqlite.SqliteDatabase _database;
   final ReleaseAssetLoader _loadAsset;
-  late final Future<_PreparedV03Release> _preparedRelease = _loadPreparedRelease();
+  late final Future<ReleaseCorpus> _corpus = _loadPreparedRelease();
 
-  ReleaseContentImporter(this._database, {ReleaseAssetLoader? loadAsset})
+  ReleaseContentImporter({ReleaseAssetLoader? loadAsset})
     : _loadAsset = loadAsset ?? _loadBundledAsset;
 
   static Future<Uint8List> _loadBundledAsset(String path) async {
@@ -57,103 +49,14 @@ final class ReleaseContentImporter {
     return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
-  /// Validates every release archive before a caller starts a destructive swap.
-  Future<void> validateRelease() async {
-    await _preparedRelease;
-  }
+  /// Loads and validates the corpus once; later calls reuse the result.
+  Future<ReleaseCorpus> load() => _corpus;
 
-  Future<bool> importIfEmpty() async {
-    if (await _hasExercises()) return false;
+  /// Registers the bundled audio files in the local media catalog.
+  Future<void> insertMediaCatalog(sqlite.SqliteWriteContext tx, ReleaseCorpus corpus) =>
+      _insertMedia(tx, corpus.media);
 
-    final prepared = await _preparedRelease;
-    final words = prepared.words;
-    final sentences = prepared.sentences;
-    final characters = prepared.characters;
-
-    return _database.writeTransaction((txn) async {
-      if (await _hasExercisesIn(txn)) return false;
-
-      await _insertMedia(txn, prepared.media);
-      final contentDao = ContentDao(_database);
-      final exerciseDao = ExerciseDao(_database);
-      final definitionDao = FieldDefinitionDao(_database);
-      final groupDao = SentenceGroupDao(_database);
-      final frontId = await definitionDao.insertInTransaction(
-        txn,
-        FieldDefinitionPersistence(valueType: 'html', side: 'front'),
-      );
-      final backId = await definitionDao.insertInTransaction(
-        txn,
-        FieldDefinitionPersistence(valueType: 'html', side: 'back'),
-      );
-
-      Future<int> insertContent(Map<String, dynamic> row) {
-        return contentDao.insertInTransaction(
-          txn,
-          ContentPersistence(
-            fieldValues: [
-              FieldValuePersistence(
-                fieldDefinitionId: frontId,
-                textValue: _html(row, 'front_html'),
-                displayOrder: 0,
-              ),
-              FieldValuePersistence(
-                fieldDefinitionId: backId,
-                textValue: _html(row, 'back_html'),
-                displayOrder: 0,
-              ),
-            ],
-          ),
-        );
-      }
-
-      // Insert by exercise type and source order. These deterministic orders
-      // are the legacy-ID mapping used by the v0.3 progress migration.
-      for (final word in words) {
-        final contentId = await insertContent(word);
-        await exerciseDao.insertInTransaction(
-          txn,
-          WordExerciseMapper.newWordExercise(contentId),
-        );
-      }
-      for (final sentence in sentences) {
-        final instances = <SentenceInstancePersistence>[];
-        final seen = <String>{};
-        for (final raw in _asList(sentence['instances'])) {
-          final instance = _asMap(raw);
-          final instanceId = instance['instance_id'];
-          if (instanceId is! String || !seen.add(instanceId)) {
-            throw const FormatException('Invalid or repeated sentence instance ID');
-          }
-          instances.add(SentenceMapper.newInstance(await insertContent(instance)));
-        }
-        if (instances.isEmpty) {
-          throw const FormatException('Sentence group cannot be empty');
-        }
-        final groupId = await groupDao.insertSentenceGroupInTransaction(
-          txn,
-          SentenceGroupPersistence(sentenceInstances: instances),
-        );
-        await exerciseDao.insertInTransaction(
-          txn,
-          SentenceExerciseMapper.newSentenceExercise(
-            groupId,
-            (instances.length - 1) ~/ 2,
-          ),
-        );
-      }
-      for (final character in characters) {
-        final contentId = await insertContent(character);
-        await exerciseDao.insertInTransaction(
-          txn,
-          CharacterExerciseMapper.newCharacterExercise(contentId),
-        );
-      }
-      return true;
-    });
-  }
-
-  Future<_PreparedV03Release> _loadPreparedRelease() async {
+  Future<ReleaseCorpus> _loadPreparedRelease() async {
     final manifest = _asMap(
       jsonDecode(utf8.decode(await _loadAsset('$_assetDirectory/manifest.json'))),
     );
@@ -185,7 +88,7 @@ final class ReleaseContentImporter {
     _validateOrder(sentences, 'sentence_exercise', 'sentence');
     _validateCharacterOrder(characters);
     _validateMediaReferences(manifest, words, sentences, characters);
-    return _PreparedV03Release(
+    return ReleaseCorpus(
       media: _asMap(manifest['media']),
       words: words,
       sentences: sentences,
@@ -197,6 +100,7 @@ final class ReleaseContentImporter {
     sqlite.SqliteWriteContext txn,
     Map<String, dynamic> media,
   ) async {
+    final rows = <List<Object?>>[];
     for (final entry in media.entries) {
       final hash = entry.key;
       if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
@@ -214,15 +118,14 @@ final class ReleaseContentImporter {
           size <= 0) {
         throw FormatException('Invalid v0.3 media metadata for $hash');
       }
-      await txn.execute(
-        '''
-        INSERT INTO media (path, mime_type, size, sha256)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(sha256) DO NOTHING
-        ''',
-        ['asset://$_assetDirectory/$relativePath', mimeType, size, hash],
-      );
+      rows.add(['asset://$_assetDirectory/$relativePath', mimeType, size, hash]);
     }
+    // One batch: a round trip to the SQLite isolate per row is far slower.
+    await txn.executeBatch('''
+      INSERT INTO media (path, mime_type, size, sha256)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(sha256) DO NOTHING
+      ''', rows);
   }
 
   void _validateMediaReferences(
@@ -252,11 +155,6 @@ final class ReleaseContentImporter {
       throw FormatException('HTML references media missing from manifest: $missing');
     }
   }
-
-  Future<bool> _hasExercises() => _database.readTransaction(_hasExercisesIn);
-
-  Future<bool> _hasExercisesIn(sqlite.SqliteReadContext txn) async =>
-      (await txn.getAll('SELECT 1 FROM exercise LIMIT 1')).isNotEmpty;
 
   Future<List<Map<String, dynamic>>> _readRows(
     String fileName,

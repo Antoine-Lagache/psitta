@@ -5,10 +5,9 @@ import 'package:psitta/application/controllers/progress_controller.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/controllers/settings_controller.dart';
 import 'package:psitta/application/controllers/statistic_controller.dart';
-import 'package:psitta/application/startup/content_release_state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:psitta/infrastructure/persistence/database/sqlite_database.dart';
 import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
-import 'package:psitta/infrastructure/persistence/release/released_content_installer.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
 import 'package:psitta/infrastructure/persistence/repositories/content_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
@@ -31,7 +30,6 @@ class AppDependencies {
   late final SettingsController settingsController;
   late final ProgressController progressController;
   late final ContentRenderer contentRenderer;
-  late final ContentReleaseState contentReleaseState;
 
   AppDependencies._(this._database) {
     final connection = _database.database;
@@ -46,8 +44,11 @@ class AppDependencies {
     settingsController = SettingsController(AppSettingRepository(connection));
     progressController = ProgressController(
       ProgressRepository(connection),
-      DatabaseBackupRepository(connection, migrationRunner: _database.migrationRunner),
-      afterRestore: ReleasedContentInstaller(connection).installMissing,
+      DatabaseBackupRepository(
+        connection,
+        migrationRunner: _database.migrationRunner,
+        prepareContent: (backup) => ReleaseContentMigration(backup).migrateIfNeeded(),
+      ),
     );
 
     contentController = ContentController(
@@ -71,27 +72,23 @@ class AppDependencies {
     contentRenderer = ContentRenderer(FieldRenderer(MediaResolver(contentController)));
   }
 
-  static Future<AppDependencies> initialize() async {
+  /// [onContentUpdate] is called before the release content migration runs,
+  /// which takes a few seconds after an upgrade from Psitta 0.1 or 0.2.
+  static Future<AppDependencies> initialize({VoidCallback? onContentUpdate}) async {
     final database = SqliteDatabase();
     await database.open();
     try {
-      await ReleaseContentMigration(database.database).migrateIfNeeded();
-      final dependencies = AppDependencies._(database);
-      dependencies.contentReleaseState = ContentReleaseState(Future.value(false));
-      return dependencies;
+      final migration = ReleaseContentMigration(database.database);
+      if (await migration.isNeeded()) {
+        onContentUpdate?.call();
+        await migration.migrateIfNeeded();
+      }
+      return AppDependencies._(database);
     } on Object {
       await database.close();
       rethrow;
     }
   }
 
-  Future<void> dispose() async {
-    try {
-      await contentReleaseState.completed;
-    } on Object {
-      // ContentReleaseState records installation failures for the UI.
-    }
-    contentReleaseState.dispose();
-    await _database.close();
-  }
+  Future<void> dispose() => _database.close();
 }

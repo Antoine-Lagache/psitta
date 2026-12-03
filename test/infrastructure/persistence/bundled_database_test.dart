@@ -7,9 +7,9 @@ import 'package:psitta/infrastructure/persistence/database/migration_registry.da
 import 'package:psitta/infrastructure/persistence/database/migration_runner.dart';
 import 'package:psitta/infrastructure/persistence/database/migrations/database_migration.dart';
 import 'package:psitta/infrastructure/persistence/database/sqlite_database.dart';
-import 'package:psitta/infrastructure/persistence/release/bundled_bank_builder.dart';
 import 'package:psitta/infrastructure/persistence/release/bundled_database_installer.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
+import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 import 'support/persistence_test_database.dart';
@@ -44,18 +44,13 @@ void main() {
     final reference = await PersistenceTestDatabase.create();
     try {
       final timer = Stopwatch()..start();
-      await ReleaseContentImporter(
+      await ReleaseContentMigration(
         reference.database,
-        loadAsset: (p) => File(p).readAsBytes(),
-      ).importIfEmpty();
-      final rootUid = await BundledBankBuilder().build(reference.database);
-      await reference.database.execute(
-        '''
-        INSERT INTO app_setting (key, value)
-        VALUES ('release.content_version', 'v0_3')
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value
-        ''',
-      );
+        importer: ReleaseContentImporter(loadAsset: (p) => File(p).readAsBytes()),
+      ).migrateIfNeeded();
+      final rootUid = (await reference.database.get(
+        'SELECT head_commit_uid FROM learning_bank',
+      ))['head_commit_uid'];
       final importMs = timer.elapsedMilliseconds;
       timer.reset();
       final installed = await owner.open();
@@ -85,7 +80,7 @@ void main() {
       }
       final metadata =
           jsonDecode(await File('assets/database/manifest.json').readAsString()) as Map;
-      expect(metadata['bank_root_uid'], rootUid.value);
+      expect(metadata['bank_root_uid'], rootUid);
       expect(
         metadata['database_version'],
         lessThanOrEqualTo(createMigrationRunner().latestVersion),
@@ -111,10 +106,10 @@ void main() {
     final connections = await Future.wait([owner.open(), owner.open()]);
     expect(identical(connections.first, connections.last), isTrue);
     await connections.first.execute(
-      'UPDATE srs_state SET due = 987654, last_review = 123 WHERE exercise_id = 1',
+      'UPDATE srs_state SET due = 987654, last_review = 123 WHERE exercise_progress_id = 1',
     );
     await connections.first.execute(
-      "INSERT INTO exercise_history (exercise_id, grade, answered_at, status) VALUES (1, 2, '2026-10-16T00:00:00Z', 1)",
+      "INSERT INTO exercise_history (exercise_progress_id, grade, answered_at, status) VALUES (1, 2, '2026-10-16T00:00:00Z', 1)",
     );
     await owner.close();
     owner = SqliteDatabase(
@@ -133,7 +128,7 @@ void main() {
     );
     expect(
       (await upgraded.get(
-        'SELECT due FROM srs_state WHERE exercise_id = 1',
+        'SELECT due FROM srs_state WHERE exercise_progress_id = 1',
       )).values.single,
       987654,
     );
@@ -155,7 +150,10 @@ void main() {
     final db = await owner.open();
     expect((await db.get('PRAGMA user_version')).values.single, _NextMigration().version);
     expect(await db.getAll('SELECT * FROM migration_probe'), isEmpty);
-    expect((await db.get('SELECT COUNT(*) FROM exercise')).values.single, greaterThan(0));
+    expect(
+      (await db.get('SELECT COUNT(*) FROM exercise_progress')).values.single,
+      greaterThan(0),
+    );
   });
 
   test('unsupported snapshot and orphaned journals do not publish a database', () async {
@@ -224,10 +222,10 @@ void main() {
       try {
         final db = await existing.open();
         expect(
-          await ReleaseContentImporter(
+          await ReleaseContentMigration(
             db,
-            loadAsset: (p) => File(p).readAsBytes(),
-          ).importIfEmpty(),
+            importer: ReleaseContentImporter(loadAsset: (p) => File(p).readAsBytes()),
+          ).migrateIfNeeded(),
           isTrue,
         );
       } finally {

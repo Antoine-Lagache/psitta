@@ -77,6 +77,32 @@ final class SrsStateDao {
     );
   }
 
+  /// Inserts a fresh FSRS state for each progression in a single batch.
+  Future<void> insertNew(
+    sqlite.SqliteWriteContext transaction,
+    Iterable<ExerciseProgressId> ids,
+  ) async {
+    final rows = [
+      for (final id in ids)
+        if (SRSStateMapper.toPersistenceSrsState(SRSState(exerciseId: id)) case final row)
+          [
+            id.value,
+            row.state,
+            row.step,
+            row.stability,
+            row.difficulty,
+            row.due,
+            row.lastReview,
+          ],
+    ];
+    if (rows.isEmpty) return;
+    await transaction.executeBatch('''
+      INSERT INTO srs_state (
+        exercise_progress_id, state, step, stability, difficulty, due, last_review
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ''', rows);
+  }
+
   static const _join = '''
     FROM exercise_progress p
     JOIN srs_state s ON s.exercise_progress_id = p.id

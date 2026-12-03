@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:psitta/application/controllers/progress_controller.dart'
-    show ContentImportAfterRestoreException, ProgressController;
+    show ProgressController;
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/controllers/settings_controller.dart';
 import 'package:psitta/ui/screens/settings/about_screen.dart';
@@ -377,16 +377,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (confirmed != true) return;
     await _runDataOperation(() async {
-      try {
-        await widget.progressController!.restoreDatabaseBackup(
-          backupBytes,
-          allowMigration: migrationRequired,
-        );
-      } on ContentImportAfterRestoreException {
-        widget.onProgressChanged?.call();
-        await _loadSettings();
-        rethrow;
-      }
+      await widget.progressController!.restoreDatabaseBackup(
+        backupBytes,
+        allowMigration: migrationRequired,
+      );
       widget.onProgressChanged?.call();
       await _loadSettings();
     }, successMessage: 'Database restored.');
@@ -415,10 +409,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showDataOperationError(Object error) {
     if (!mounted) return;
-    final message = error is ContentImportAfterRestoreException
-        ? 'Database restored, but bundled content could not be reinstalled: $error'
-        : 'Operation failed: $error';
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Operation failed: $error')));
   }
 
   Future<void> _saveTheme(AppThemeVariant value) async {

@@ -9,7 +9,8 @@ import 'package:psitta/ui/theme/app_theme.dart';
 
 /// Creates the dependencies owned by the application bootstrap.
 /// Each call must create a fresh instance and clean up resources on failure.
-typedef AppDependenciesFactory = Future<AppDependencies> Function();
+typedef AppDependenciesFactory =
+    Future<AppDependencies> Function({VoidCallback? onContentUpdate});
 
 /// Initializes and owns the dependencies that live for the whole application.
 class PsittaBootstrap extends StatefulWidget {
@@ -37,7 +38,13 @@ class _PsittaBootstrapState extends State<PsittaBootstrap> {
 
   Future<void> _initializeDependencies() async {
     try {
-      final dependencies = await widget.initializeDependencies();
+      final dependencies = await widget.initializeDependencies(
+        onContentUpdate: () {
+          if (mounted) {
+            setState(() => _startupState = const StartupLoading(updatingContent: true));
+          }
+        },
+      );
 
       final savedTheme = await dependencies.settingsController.get('appearance.theme');
       widget.themeVariant?.value = switch (savedTheme) {
@@ -115,7 +122,9 @@ class _PsittaBootstrapState extends State<PsittaBootstrap> {
   @override
   Widget build(BuildContext context) {
     return switch (_startupState) {
-      StartupLoading() => const StartupScreen.loading(),
+      StartupLoading(:final updatingContent) => StartupScreen.loading(
+        updatingContent: updatingContent,
+      ),
       StartupFailure(:final error) => StartupScreen.failure(
         error: error,
         onRetry: _retryInitialization,
@@ -126,7 +135,6 @@ class _PsittaBootstrapState extends State<PsittaBootstrap> {
         statisticController: dependencies.statisticController,
         settingsController: dependencies.settingsController,
         contentRenderer: dependencies.contentRenderer,
-        contentReleaseState: dependencies.contentReleaseState,
         themeVariant: widget.themeVariant,
       ),
     };

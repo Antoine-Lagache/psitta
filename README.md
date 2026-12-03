@@ -31,10 +31,13 @@ changes as they become available.
 
 ## Current features
 
-- Separate word and sentence sessions, with answer grading and review intervals.
+- Separate word, sentence and kana sessions, with answer grading and review intervals.
+- Pre-generated Japanese audio for every word and sentence, played from the app.
 - Related sentences share a group-level schedule and individual exposure state.
 - Pause/resume and local persistence of answers and learning progress.
-- Today's and all-time activity statistics.
+- Today's and all-time activity statistics, progress by exercise type and a daily streak.
+- Settings for the theme, session limits and kana sessions, plus a full progress
+  reset and a local database backup and restore.
 - Bundled Japanese fonts, source links and offline license notices.
 
 The default session introduces at most four words or three sentence groups,
@@ -50,10 +53,9 @@ a new session.
 The custom SRS model is documented; its learning effectiveness has not been
 empirically established. Psitta is a study aid, not a complete Japanese course.
 
-Audio playback is implemented, but this corpus contains no audio and no
-text-to-speech feature is currently implemented. Settings are a placeholder.
-Progress stays in the local database; cloud sync and a user-facing backup/export
-workflow are not implemented.
+Audio files are generated in advance and bundled with the app; there is no
+text-to-speech at runtime. Progress stays in the local database; cloud sync is
+not implemented.
 
 ## Download
 
@@ -121,33 +123,30 @@ and progress-preserving migration requirements.
 
 ### Bundled exercises and installation
 
-`assets/content/v0_1/` contains the frozen HTML corpus copied from
-`psitta-content`, generated from the frozen editorial selection on 2026-10-19.
-Its exact input hash and review status are retained in the bundled manifest:
+`assets/content/v0_3/` contains the corpus bundled with the app. It comes from
+`psitta-content` and is not edited by hand:
 
 | File | Contents |
 |---|---|
-| `manifest.json` | Format version, source checksum, counts and compressed/decoded checksums |
-| `word_exercises.jsonl.gz` | 1,297 ordered word exercises, each with separate `front_html` and `back_html` |
-| `sentence_exercises.jsonl.gz` | 1,380 ordered groups containing 3,452 sentence instances, each with its own front and back |
+| `manifest.json` | Format version, sources, counts, checksums and the audio catalog |
+| `html/word_exercises.jsonl.gz` | 1,297 ordered word exercises, each with separate `front_html` and `back_html` |
+| `html/sentence_exercises.jsonl.gz` | 1,380 ordered groups containing 3,452 sentence instances, each with its own front and back |
+| `html/character_exercises.jsonl.gz` | 309 kana exercises |
+| `audio/` | 4,905 Ogg Vorbis files referenced from the card backs as `psitta://media/<sha256>` |
 
-`tools/build_bundled_database.dart` runs the application migrations and
-`ReleaseContentImporter` ahead of distribution, generating
+`tools/build_bundled_database.dart` runs the application migrations and the
+release content migration ahead of distribution, generating
 `assets/database/psitta.db.gz` and its checksum manifest. Both generated files
 are ignored by Git; generate them before running tests, the app, or a build.
-CI generates them automatically. A new installation
-verifies and atomically copies this snapshot, avoiding thousands of SQL calls
-at startup. Existing databases run their pending migrations without replacement.
-The transactional importer remains a recovery path for existing empty databases.
-The snapshot contains 2,677 exercises, 4,749 content records, two HTML field
-definitions (front/back), sentence groups, instance states and initial SRS states. Word exercise IDs
-follow the word order; sentence exercise IDs follow the group order. The
-learning session may shuffle its selected exercises.
+CI generates them automatically. A new installation verifies and atomically
+copies this snapshot. It contains one learning bank: a frozen root commit holding
+the 2,986 exercises and their content, the audio catalog, and a fresh progression
+and FSRS state per exercise. The audio files themselves stay in the app's assets.
+Existing databases are never replaced: they run their pending migrations, and a
+0.1 or 0.2 database receives the bank while keeping its learning progress.
 
-Existing development installations with synthetic exercises keep their data;
-to test a clean install, clear application data or remove `psitta.db` from the
-application-support directory. `DevelopmentDataSeeder` remains available to
-test media rendering explicitly, but is no longer called on normal startup.
+To test a clean install, clear application data or remove `psitta.db` from the
+application-support directory.
 
 The current export preserves the final 2026-10-19 word/group order and includes aligned
 furigana, JMdict labels and Tatoeba links on all sentence cards. Fifteen justified

@@ -10,9 +10,18 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 class DatabaseBackupRepository {
   final sqlite.SqliteDatabase database;
   final MigrationRunner migrationRunner;
+
+  /// Brings a migrated backup's content up to date, such as installing the
+  /// current bank and attaching 0.1/0.2 progress, before it is compared with
+  /// the active database.
+  final Future<void> Function(sqlite.SqliteDatabase backup)? prepareContent;
   final _snapshots = DatabaseSnapshotDao();
 
-  DatabaseBackupRepository(this.database, {required this.migrationRunner});
+  DatabaseBackupRepository(
+    this.database, {
+    required this.migrationRunner,
+    this.prepareContent,
+  });
 
   int get schemaVersion => migrationRunner.latestVersion;
 
@@ -123,6 +132,7 @@ class DatabaseBackupRepository {
     if (originalVersion < schemaVersion) {
       await migrationRunner.migrate(backup);
     }
+    await prepareContent?.call(backup);
     final migratedVersion = await backup.readTransaction(_snapshots.getUserVersion);
     if (migratedVersion != schemaVersion) {
       throw FormatException(

@@ -7,15 +7,11 @@ class SessionOverviewCard extends StatelessWidget {
   final SessionOverview overview;
   final VoidCallback onPressed;
   final VoidCallback? onAbandon;
-  final bool isLoading;
-  final bool loadFailed;
 
   const SessionOverviewCard({
     required this.overview,
     required this.onPressed,
     this.onAbandon,
-    this.isLoading = false,
-    this.loadFailed = false,
     super.key,
   });
 
@@ -33,16 +29,7 @@ class SessionOverviewCard extends StatelessWidget {
           children: [
             _buildHeader(context, presentation),
             const SizedBox(height: 24),
-            if (isLoading) ...[
-              const LinearProgressIndicator(),
-              const SizedBox(height: 12),
-              const Text('Loading character exercises…'),
-            ] else if (loadFailed)
-              const Text(
-                'Character exercises could not be loaded. Restart the app to try again.',
-              )
-            else
-              _buildCounts(),
+            _buildCounts(),
             const SizedBox(height: 20),
             _buildAction(hasAvailableExercises),
             if (overview.hasActiveSession && onAbandon != null)
@@ -132,12 +119,7 @@ class SessionOverviewCard extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
-        onPressed:
-            !isLoading &&
-                !loadFailed &&
-                (overview.hasActiveSession || hasAvailableExercises)
-            ? onPressed
-            : null,
+        onPressed: overview.hasActiveSession || hasAvailableExercises ? onPressed : null,
         style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
         child: Text(overview.hasActiveSession ? 'Resume session' : 'Start new session'),
       ),

@@ -7,16 +7,12 @@ import 'package:psitta/ui/presentation/info_button.dart';
 /// Displays the successfully loaded content of the home screen.
 class HomeContent extends StatelessWidget {
   final List<SessionOverview> overviews;
-  final bool loadingCharacters;
-  final bool characterLoadFailed;
   final RefreshCallback onRefresh;
   final ValueChanged<SessionOverview> onSessionSelected;
   final ValueChanged<SessionOverview> onSessionAbandon;
 
   const HomeContent({
     required this.overviews,
-    this.loadingCharacters = false,
-    this.characterLoadFailed = false,
     required this.onRefresh,
     required this.onSessionSelected,
     required this.onSessionAbandon,
@@ -79,12 +75,6 @@ class HomeContent extends StatelessWidget {
       for (var index = 0; index < orderedOverviews.length; index++) ...[
         SessionOverviewCard(
           overview: orderedOverviews[index],
-          isLoading:
-              loadingCharacters &&
-              orderedOverviews[index].sessionType == SessionType.characterSession,
-          loadFailed:
-              characterLoadFailed &&
-              orderedOverviews[index].sessionType == SessionType.characterSession,
           onPressed: () => onSessionSelected(orderedOverviews[index]),
           onAbandon: orderedOverviews[index].hasActiveSession
               ? () => onSessionAbandon(orderedOverviews[index])

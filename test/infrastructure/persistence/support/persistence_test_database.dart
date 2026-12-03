@@ -79,10 +79,17 @@ final class PersistenceTestDatabase {
     }
   }
 
-  Future<int> insertContent() {
+  /// Inserts a local media catalog row, a table without bank dependencies.
+  Future<int> insertMedia() {
     return database.writeTransaction((transaction) async {
+      final count =
+          (await transaction.get('SELECT COUNT(*) AS n FROM media'))['n'] as int;
       final result = await transaction.execute(
-        'INSERT INTO content DEFAULT VALUES RETURNING id',
+        '''
+        INSERT INTO media (path, mime_type, size, sha256)
+        VALUES (?, 'audio/ogg', 1, ?) RETURNING id
+        ''',
+        ['file:///media-$count.ogg', (count + 1).toRadixString(16).padLeft(64, '0')],
       );
       return result.first['id'] as int;
     });

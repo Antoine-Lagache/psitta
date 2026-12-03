@@ -1,6 +1,9 @@
 import 'package:psitta/infrastructure/persistence/database/migration_registry.dart';
 import 'package:psitta/infrastructure/persistence/database/migration_runner.dart';
 import 'package:psitta/infrastructure/persistence/database/migrations/database_migration.dart';
+import 'package:psitta/infrastructure/persistence/database/migrations/v1_initial_schema.dart';
+import 'package:psitta/infrastructure/persistence/database/migrations/v2_schema.dart';
+import 'package:psitta/infrastructure/persistence/database/migrations/v3_learning_banks_schema.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
@@ -40,126 +43,44 @@ void main() {
           'app_setting',
           'bank_change',
           'bank_commit',
-          'character_exercise',
-          'content',
-          'exercise',
           'exercise_history',
           'exercise_progress',
-          'field_definition',
-          'field_value',
           'learning_bank',
           'media',
-          'sentence_exercise',
-          'sentence_group',
-          'sentence_instance',
           'sentence_instance_progress',
-          'sentence_state',
           'session_result',
           'session_result_status_count',
           'srs_state',
-          'word_exercise',
         ]),
       );
     });
 
-    test('creates every column in the latest schema', () async {
+    test('matches the documented v0.3 target schema exactly', () async {
+      await createMigrationRunner().migrate(database);
+      final target = await PersistenceTestDatabase.createTarget();
+      try {
+        expect(await _schema(database), await _schema(target.database));
+      } finally {
+        await target.dispose();
+      }
+    });
+
+    test('keeps 0.2 learner data under the legacy prefix for content migration', () async {
+      await MigrationRunner(
+        migrations: [V1InitialSchema(), V2Schema()],
+      ).migrate(database);
+      await database.execute("INSERT INTO exercise (id, type) VALUES (1, 'word')");
       await createMigrationRunner().migrate(database);
 
-      const expectedColumns = {
-        'bank_commit': ['uid', 'parent_uid', 'is_frozen', 'format_version'],
-        'bank_change': [
-          'commit_uid',
-          'change_id',
-          'previous_commit_uid',
-          'previous_change_id',
-          'change_type',
-          'payload_json',
-        ],
-        'learning_bank': ['id', 'head_commit_uid'],
-        'exercise': ['id', 'type', 'training_count_max'],
-        'content': ['id'],
-        'field_definition': ['id', 'value_type', 'side'],
-        'media': ['id', 'path', 'mime_type', 'size', 'sha256'],
-        'sentence_group': ['id'],
-        'srs_state': [
-          'exercise_id',
-          'state',
-          'step',
-          'stability',
-          'difficulty',
-          'due',
-          'last_review',
-          'exercise_progress_id',
-        ],
-        'word_exercise': ['exercise_id', 'content_id'],
-        'sentence_exercise': ['exercise_id', 'sentence_group_id'],
-        'character_exercise': ['exercise_id', 'content_id'],
-        'sentence_instance': ['id', 'sentence_group_id', 'content_id'],
-        'sentence_state': [
-          'sentence_instance_id',
-          'shown_count',
-          'accumulated_score',
-          'is_in_learning',
-        ],
-        'exercise_history': [
-          'id',
-          'exercise_id',
-          'sentence_instance_id',
-          'grade',
-          'answered_at',
-          'status',
-          'exercise_progress_id',
-          'sentence_commit_uid',
-          'sentence_change_id',
-        ],
-        'field_value': [
-          'id',
-          'content_id',
-          'field_definition_id',
-          'text_value',
-          'media_id',
-          'display_order',
-        ],
-        'session_result': [
-          'id',
-          'session_type_index',
-          'number_unique_exercises_completed',
-          'total_time_spent_microseconds',
-          'started_at',
-          'end_at',
-          'learning_bank_id',
-          'bank_commit_uid',
-        ],
-        'session_result_status_count': [
-          'id_session_result',
-          'status_index',
-          'number_exercise_completed',
-        ],
-        'active_session_exercise': [
-          'session_result_id',
-          'exercise_id',
-          'status_index',
-          'training_count',
-          'exercise_progress_id',
-        ],
-        'exercise_progress': [
-          'id',
-          'learning_bank_id',
-          'active_commit_uid',
-          'active_change_id',
-        ],
-        'sentence_instance_progress': [
-          'exercise_progress_id',
-          'sentence_id',
-          'shown_count',
-          'accumulated_score',
-          'is_in_learning',
-        ],
-      };
-
-      for (final MapEntry(:key, :value) in expectedColumns.entries) {
-        expect(await _columnNames(database, key), value, reason: 'Table $key');
-      }
+      final legacy = await database.getAll(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'legacy\\_%' ESCAPE '\\' ORDER BY name",
+      );
+      expect(
+        legacy.map((row) => row['name']),
+        unorderedEquals(V3LearningBanksSchema.legacyTables.map((t) => 'legacy_$t')),
+      );
+      expect(await testDatabase.countRows('legacy_exercise'), 1);
+      expect(await database.getAll('PRAGMA foreign_key_check'), isEmpty);
     });
 
     test('v3 stores bank rules outside SQL constraints', () async {
@@ -193,13 +114,13 @@ void main() {
 
     test('preserves schema and data after reopening the connection', () async {
       await createMigrationRunner().migrate(database);
-      await database.execute('INSERT INTO content DEFAULT VALUES');
+      await database.execute("INSERT INTO app_setting (key, value) VALUES ('k', 'v')");
 
       await testDatabase.reopen();
       database = testDatabase.database;
 
       final version = await database.get('PRAGMA user_version;');
-      final contentRows = await database.get('SELECT COUNT(*) AS count FROM content');
+      final contentRows = await database.get('SELECT COUNT(*) AS count FROM app_setting');
       final foreignKeys = await database.get('PRAGMA foreign_keys;');
 
       expect(version['user_version'], 3);
@@ -243,13 +164,6 @@ void main() {
   });
 }
 
-Future<List<String>> _columnNames(sqlite.SqliteDatabase database, String table) async {
-  return database.readTransaction((transaction) async {
-    final columns = await transaction.getAll('PRAGMA table_info($table);');
-    return columns.map((column) => column['name'] as String).toList();
-  });
-}
-
 final class _RecordingMigration implements DatabaseMigration {
   @override
   final int version;
@@ -274,4 +188,38 @@ final class _FailingMigration implements DatabaseMigration {
     await database.execute('CREATE TABLE should_be_rolled_back (id INTEGER PRIMARY KEY)');
     throw StateError('Migration failed');
   }
+}
+
+/// Structural description of every table: columns, keys, indexes and CHECK
+/// constraints (PRAGMA table_info does not report the latter).
+Future<Map<String, Object>> _schema(sqlite.SqliteDatabase database) async {
+  final tables = await database.getAll(
+    "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+  );
+  return {
+    for (final row in tables)
+      row['name'] as String: [
+        [
+          for (final check in RegExp(
+            r'CHECK\s*\(([^()]*)\)',
+          ).allMatches(row['sql'] as String))
+            check.group(1)!.replaceAll(RegExp(r'\s+'), ' ').trim(),
+        ],
+        await database.getAll('PRAGMA table_info(${row['name']})'),
+        await database.getAll('PRAGMA foreign_key_list(${row['name']})'),
+        [
+          for (final index in await database.getAll('PRAGMA index_list(${row['name']})'))
+            {
+              'unique': index['unique'],
+              'origin': index['origin'],
+              'columns': [
+                for (final column in await database.getAll(
+                  'PRAGMA index_info(${index['name']})',
+                ))
+                  column['name'],
+              ],
+            },
+        ],
+      ],
+  };
 }

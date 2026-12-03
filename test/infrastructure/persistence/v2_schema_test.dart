@@ -1,12 +1,15 @@
 import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:psitta/domain/exercise/exercise_status.dart';
-import 'package:psitta/infrastructure/persistence/database/migration_registry.dart';
 import 'package:psitta/infrastructure/persistence/database/migration_runner.dart';
 import 'package:psitta/infrastructure/persistence/database/migrations/v1_initial_schema.dart';
+import 'package:psitta/infrastructure/persistence/database/migrations/v2_schema.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import 'support/persistence_test_database.dart';
+
+/// These tests cover V2 alone; V3 then moves its tables under `legacy_`.
+final _toV2 = MigrationRunner(migrations: [V1InitialSchema(), V2Schema()]);
 
 void main() {
   late PersistenceTestDatabase testDatabase;
@@ -40,7 +43,7 @@ void main() {
           ''');
       });
 
-      await createMigrationRunner().migrate(database);
+      await _toV2.migrate(database);
 
       final exercise = await database.get(
         'SELECT training_count_max FROM exercise WHERE id = 10',
@@ -91,7 +94,7 @@ void main() {
         );
       });
 
-      await createMigrationRunner().migrate(database);
+      await _toV2.migrate(database);
 
       final settings = await database.getAll('''
         SELECT key, value FROM app_setting
@@ -138,13 +141,13 @@ void main() {
         }
       });
 
-      await createMigrationRunner().migrate(database);
+      await _toV2.migrate(database);
 
       final rows = await database.getAll(
         'SELECT grade FROM exercise_history ORDER BY id',
       );
       expect(rows.map((row) => row['grade']), [1, 1, 2, 3, 4]);
-      expect((await database.get('PRAGMA user_version'))['user_version'], 3);
+      expect((await database.get('PRAGMA user_version'))['user_version'], 2);
     });
 
     test('rejects invalid grades even in history excluded from replay', () async {
@@ -160,7 +163,7 @@ void main() {
         );
       });
 
-      await expectLater(createMigrationRunner().migrate(database), throwsArgumentError);
+      await expectLater(_toV2.migrate(database), throwsArgumentError);
 
       expect((await database.get('PRAGMA user_version'))['user_version'], 1);
       expect(
@@ -231,7 +234,7 @@ void main() {
         );
       });
 
-      await createMigrationRunner().migrate(database);
+      await _toV2.migrate(database);
 
       final rows = await database.getAll('SELECT * FROM srs_state ORDER BY exercise_id');
       expect(rows, hasLength(3));
@@ -269,7 +272,7 @@ void main() {
         'SELECT id, grade FROM exercise_history WHERE id IN (105, 106) ORDER BY id',
       );
       expect(trainingGrades.map((row) => row['grade']), [1, 3]);
-      expect((await database.get('PRAGMA user_version'))['user_version'], 3);
+      expect((await database.get('PRAGMA user_version'))['user_version'], 2);
     });
 
     test('inserts states in bounded batches and keeps the cascade foreign key', () async {
@@ -283,7 +286,7 @@ void main() {
         }
       });
 
-      await createMigrationRunner().migrate(database);
+      await _toV2.migrate(database);
 
       expect(await testDatabase.countRows('srs_state'), exerciseCount);
       final srsTable = await database.get(
@@ -312,7 +315,7 @@ void main() {
         );
       });
 
-      await expectLater(createMigrationRunner().migrate(database), throwsArgumentError);
+      await expectLater(_toV2.migrate(database), throwsArgumentError);
 
       expect((await database.get('PRAGMA user_version'))['user_version'], 1);
       final legacyState = await database.get(

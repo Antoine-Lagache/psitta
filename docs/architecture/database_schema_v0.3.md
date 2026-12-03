@@ -1,15 +1,12 @@
-# Schéma cible de la base de données 0.3
+# Schéma de la base de données 0.3
 
-Ce document décrit le schéma cible après séparation entre contenu de banque et
-données utilisateur. La migration v3 crée maintenant `exercise_progress` et
-`sentence_instance_progress`, puis ajoute des références nullable vers la
-progression aux tables SRS, historique et session. Ces références restent
-nullable et les anciennes colonnes restent présentes pour garder l'application
-compatible pendant la transition. La migration de contenu v0.3 remplit ces
-références et rattache les anciennes sessions au commit officiel. Les colonnes
-legacy restent temporairement présentes ; leur suppression appartient à une
-étape ultérieure de normalisation. Les tables de banque sont créées sans les
-validations métier supprimées du SQL.
+Ce document décrit le schéma 0.3 après séparation entre contenu de banque et
+données utilisateur. La migration v3 produit exactement ce schéma (le fichier
+SQL associé) ; un test compare les deux. Les tables 0.2 sont renommées avec le
+préfixe `legacy_` lorsqu'elles contiennent des données d'apprenant, le temps que
+la migration de contenu les rattache à la banque (voir plus bas), puis
+supprimées. Les tables de banque sont créées sans les validations métier, qui
+restent en Dart.
 
 ## Principes retenus
 
@@ -299,7 +296,6 @@ d'exercice n'efface donc pas automatiquement sa progression ni son historique.
 FK vers `exercise_progress(id)` en cascade. Dans le schéma final, la paire
 nullable de phrase référence `bank_change(commit_uid, change_id)` ; sa
 cohérence (deux valeurs présentes ou deux nulles) est validée en Dart.
-La migration transitoire ajoute les colonnes avant la reconstruction de la table.
 
 ### `sentence_instance_progress`
 
@@ -327,7 +323,7 @@ retire cet état avant un éventuel ajout utilisant le même identifiant.
 | `id INTEGER PRIMARY KEY` | Identifiant local du résultat/session |
 | `session_type_index INTEGER NOT NULL` | Type de session |
 | `number_unique_exercises_completed INTEGER NOT NULL` | Nombre d'exercices terminés |
-| `total_time_spent_microseconds INTEGER NOT NULL DEFAULT 0` | Durée cumulée, ≥ 0 |
+| `total_time_spent_microseconds INTEGER NOT NULL DEFAULT 0 CHECK (… >= 0)` | Durée cumulée, ≥ 0 |
 | `started_at TEXT NULL` | Date de début |
 | `end_at TEXT NULL` | Date de fin ; nulle si active |
 | `learning_bank_id INTEGER NOT NULL` | Banque locale de la session |
@@ -375,10 +371,10 @@ paramètres propres à une banque sont des entités `setting` dans `bank_change`
 Chaque paramètre de banque est identifié par `(profile, key)` ; sa valeur dans le JSON est typée (nombre, booléen ou chaîne), contrairement à la représentation textuelle des anciens paramètres SQL. Les clés absentes sont résolues par les valeurs par défaut du code Dart. En 0.3, il n'y a qu'un profil `default` ; le bouton de réinitialisation retire
 les changements de ce profil dans le commit brouillon.
 
-## Tables de contenu à retirer après conversion
+## Tables 0.2 supprimées
 
-Ces tables ne sont plus des sources de vérité dans le schéma cible ; leurs
-contenus seront représentés par les changements de banque :
+Ces tables n'existent plus en 0.3 ; leur contenu est représenté par les
+changements de banque :
 
 - `exercise`, `word_exercise`, `sentence_exercise`, `character_exercise` ;
 - `content`, `field_definition`, `field_value` ;
@@ -390,23 +386,38 @@ conservées avec les nouvelles références décrites plus haut.
 
 ## Migration du corpus v0.3
 
-La migration v0.3 sauvegarde d'abord les lignes utilisateur dans des tables de
-reprise persistantes, puis remplace le contenu et reconstruit la banque racine.
-Les exercices hérités sont associés aux nouveaux par type et rang dans le
-corpus. Les phrases sont associées par rang de groupe puis rang d'instance. La
-migration vérifie les effectifs avant de restaurer les SRS, l'historique, la
-progression phrase, les résultats et les exercices de sessions à reprendre.
-Tout écart interrompt la restauration sans supprimer la sauvegarde de reprise.
-Les préférences et statistiques quotidiennes restent dans `app_setting`.
+La migration v3 (SQL) renomme les tables 0.2 en `legacy_*` et crée le schéma
+0.3. `ReleaseContentMigration` s'exécute ensuite, car elle a besoin du corpus
+livré. En une seule transaction, elle :
 
-Les backups de schéma antérieur passent d'abord par les migrations SQLite, puis
-la migration de contenu est exécutée après restauration. Le snapshot livré aux
-nouvelles installations contient déjà le corpus v0.3 et son commit racine.
+1. lit les données d'apprenant legacy et associe chaque ancien exercice au
+   nouveau, par type et par rang dans l'ordre des identifiants legacy (l'ordre
+   source de tous les importeurs précédents) ; chaque association est confirmée
+   en comparant le HTML de la face avant, inchangé en 0.3 (l'audio est au dos) ;
+   les phrases sont associées par rang d'instance dans leur groupe ;
+2. supprime les tables `legacy_*`, ancien corpus compris ;
+3. installe le corpus 0.3 comme commit racine figé, avec le catalogue média et
+   une progression neuve pour chaque exercice ;
+4. rattache les états FSRS, la progression par phrase, l'historique (mêmes
+   identifiants), les résultats de session et les sessions à reprendre.
+
+Un type d'exercice absent de l'ancienne base (les kana pour un utilisateur
+passé directement de 0.1 à 0.3) démarre avec une progression neuve. Tout autre
+écart (effectif ou HTML différent) lève une erreur : la transaction est annulée,
+les tables `legacy_*` restent intactes et la migration est retentée au prochain
+lancement. Les préférences et statistiques quotidiennes restent dans
+`app_setting`.
+
+Une sauvegarde de schéma antérieur passe par les mêmes migrations et par
+`ReleaseContentMigration` dans sa copie temporaire, avant d'être comparée à la
+base active puis restaurée. Le snapshot livré aux nouvelles installations
+contient déjà le corpus 0.3 et son commit racine.
+
 ## Décisions de format validées pour la 0.3
 
 - `format_version = 1` dans `bank_commit` versionne le format des payloads, indépendamment de l'UID du commit. Un lecteur refuse un format inconnu plutôt que de l'interpréter approximativement.
 - Les changements contiennent des snapshots complets de chaque entité modifiée, et non des patches ; une entité inchangée n'est pas répétée.
-- `add exercise` contient `priority_order` (entier non unique). La migration depuis la 0.2 doit établir une priorité initiale stable.
+- `add exercise` contient `priority_order` (entier non unique). Pour le corpus officiel, il suit l'ordre source des exercices.
 - `add media` contient au minimum `sha256`, `filename`, `mime_type`, `size`. Le nom est une métadonnée éditoriale et non une identité physique.
 - Les références HTML de médias utilisent `psitta://media/<sha256>` et sont résolues localement.
 - `add setting` et `update setting` contiennent `profile`, `key`, `value` (JSON typé). La 0.3 n'utilise que `default`.
@@ -415,20 +426,18 @@ nouvelles installations contient déjà le corpus v0.3 et son commit racine.
 
 ## Conversion du corpus officiel
 
-`LegacyBankContentMapper.mapRootCommit` reçoit l'UID portable fourni par la
-release, les langues (`source_language`, `target_language`), la description
-(`description`) et les valeurs par défaut du profil `default`. Il ne lit ni
-`app_setting` ni les données de progression. Les clés des paramètres sont
-triées avant attribution des identifiants de changements.
+`ReleaseBankRoot.fromCorpus` construit le commit racine directement depuis les
+fichiers JSONL livrés, sans passer par la base. Il ajoute les langues
+(`source_language`, `target_language`), le nom, la description et les valeurs
+par défaut du profil `default`, dont les clés sont triées avant attribution des
+identifiants de changements. Il ne lit ni `app_setting` ni la progression.
 
-Le commit doit être construit à partir du corpus officiel complet (audios
-inclus), et non recalculé indépendamment depuis les bases des utilisateurs.
-L'UID définitif sera attribué à ce corpus figé lors de sa construction ;
-les tests utilisent un UID réservé aux fixtures. Les paramètres personnalisés
-et la correspondance entre identifiants legacy et progression sont traités
-séparément lors de la migration utilisateur.
+Les identifiants d'entités suivent l'ordre source (mots, puis groupes de
+phrases, puis kana). L'UID du commit est le SHA-256 des changements ordonnés :
+chaque appareil obtient le même UID pour le même corpus (audios inclus), et un
+test vérifie qu'il correspond à celui du snapshot livré.
 
-## Identifiants typés du domaine (transition)
+## Identifiants typés du domaine
 
 Les identifiants locaux de progression, banque, session, historique et média
 sont des entiers positifs typés. Les références éditoriales ExerciseId,
@@ -438,8 +447,5 @@ la référence éditoriale mais ne change pas l'identité locale de progression.
 Les types distincts ne sont jamais égaux, même si leurs valeurs coïncident.
 Les identifiants internes aux payloads sont des entiers, notamment pour
 le départage de priority_order par exercise_id. Ils ne sont pas les références
-éditoriales du domaine. La représentation SQL historique de la progression reste en place jusqu'à
-l'étape de migration correspondante. Le calcul provisoire de l'UID racine utilise les payloads numériques et les
-identifiants de changements déterministes, puis attribue l'UID définitif avant
-insertion. Les clés locales de progression ne sont pas des identifiants
-portables d'échange.
+éditoriales du domaine. Les clés locales de progression ne sont pas des
+identifiants portables d'échange.

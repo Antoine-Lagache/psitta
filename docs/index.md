@@ -24,12 +24,12 @@ and SRS rules needed by a developer entering the project.
     exercises.
 - [Persistence](architecture/persistence_layer/persistence.md) — repositories,
   DAOs, mappers, and transaction boundaries.
-  - [Database](architecture/persistence_layer/database.md) — database lifecycle
-    and version 1 schema.
-  - [Database schema 0.3 target](architecture/database_schema_v0.3.md) — planned
-    bank history, media catalog, user progress, and session references.
-    - [Target SQL DDL](architecture/database_schema_v0.3.sql) — proposed final
-      tables, before the data migration is implemented.
+  - [Database](architecture/persistence_layer/database.md) — database lifecycle,
+    schema areas, and migrations.
+  - [Database schema 0.3](architecture/database_schema_v0.3.md) — bank history,
+    media catalog, user progress, session references, and the content migration.
+    - [SQL DDL](architecture/database_schema_v0.3.sql) — the tables created by
+      migration v3 (a test compares them).
   - [Repositories](architecture/persistence_layer/repositories.md) — the APIs
     exposed to the application layer.
 

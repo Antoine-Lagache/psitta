@@ -5,7 +5,10 @@ sealed class StartupState {
 }
 
 final class StartupLoading extends StartupState {
-  const StartupLoading();
+  /// True while learning content is installed or migrated after an upgrade.
+  final bool updatingContent;
+
+  const StartupLoading({this.updatingContent = false});
 }
 
 final class StartupReady extends StartupState {

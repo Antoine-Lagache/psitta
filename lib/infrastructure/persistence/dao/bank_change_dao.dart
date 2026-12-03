@@ -38,19 +38,8 @@ final class BankChangeDao {
     sqlite.SqliteWriteContext transaction,
     Iterable<BankChange> changes,
   ) async {
-    for (final change in changes) {
-      final row = BankChangeMapper.toPersistence(change);
-      await transaction.execute(
-        '''
-        INSERT INTO bank_change (
-          commit_uid,
-          change_id,
-          previous_commit_uid,
-          previous_change_id,
-          change_type,
-          payload_json
-        ) VALUES (?, ?, ?, ?, ?, ?)
-        ''',
+    final rows = [
+      for (final row in changes.map(BankChangeMapper.toPersistence))
         [
           row['commit_uid'],
           row['change_id'],
@@ -59,7 +48,18 @@ final class BankChangeDao {
           row['change_type'],
           row['payload_json'],
         ],
-      );
-    }
+    ];
+    if (rows.isEmpty) return;
+    // One batch: a round trip to the SQLite isolate per row is far slower.
+    await transaction.executeBatch('''
+      INSERT INTO bank_change (
+        commit_uid,
+        change_id,
+        previous_commit_uid,
+        previous_change_id,
+        change_type,
+        payload_json
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ''', rows);
   }
 }

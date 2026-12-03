@@ -32,7 +32,9 @@ flutter test [path]
 
 - Migrations implement `DatabaseMigration`, are registered in `migration_registry.dart`, and run
   atomically with `PRAGMA user_version`. Never edit a released migration (v1, v2); add a new version.
-- v3 is transitional: legacy columns and nullable progress references are intentional.
+  The migration of the unreleased version (v3 until 0.3 ships) may still be edited in place.
+- v3 produces exactly the 0.3 schema; 0.2 learner data waits under `legacy_*` tables until
+  `ReleaseContentMigration` attaches it to the bank and drops them (one transaction).
 - `docs/architecture/database_schema_v0.3.sql` is executed by tests (`createTarget()`); changing it
   changes test fixtures — keep it consistent with the migrations.
 - `assets/database/history/*.db` are frozen schema fixtures: never modify; add a new one per version.
