@@ -34,6 +34,6 @@ rebuilt. Settings and session selection rely on this cache.
   installed head cannot change during an active session; answer persistence
   checks the stored membership instead of rebuilding the entire bank.
 - Execution DAOs accept explicit read/write contexts. Repositories own
-  transactions. The local media path is mutable but the hash is not.
+  transactions. A media hash never changes.
 - Settings resolve local preferences, then the bank's default profile, then
   application defaults. Streak state is strictly local.

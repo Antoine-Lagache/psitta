@@ -18,6 +18,7 @@ flowchart TD
     SESSION --> REPOSITORIES["Session and Exercise repositories"]
     SESSION --> CONTENT["ContentController"]
     CONTENT --> CONTENT_REPOS["Content and Media repositories"]
+    CONTENT --> STORE["MediaStore"]
     STATS["StatisticController"] --> STAT_REPOS["Session and History repositories"]
 ```
 
@@ -43,9 +44,10 @@ owned by the controller.
 
 ### `ContentController`
 
-`ContentController` loads renderable `Content` by identifier and resolves
-`Media` by SHA-256. It is used both by session workflows and by the UI media
-resolver.
+`ContentController` loads renderable `Content` by identifier. It also returns
+the local file of a media by SHA-256: it reads the `Media` record from
+`MediaRepository`, then asks `MediaStore` for the file. It is used both by
+session workflows and by the UI media resolver.
 
 ### `StatisticController`
 

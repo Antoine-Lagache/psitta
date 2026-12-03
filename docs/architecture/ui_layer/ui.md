@@ -158,14 +158,16 @@ A type/value mismatch is invalid application data and throws `StateError`.
 
 HTML may refer to stored media with `psitta://media/<sha256>`. `MediaResolver` parses
 the fragment, finds `src` and `poster` attributes, asks `ContentController` for
-the corresponding media record, and replaces the internal reference with a
-local file URI.
+the local file of each media, and replaces the internal reference with a file
+URI. It only rewrites HTML: it does not read files or the database.
 
-Bundled audio stays in the application's Flutter assets; its media record has an
-`asset://` path. On first use, `MediaResolver` copies the asset into
-`<temporary directory>/psitta-media/<sha256>.ogg`, after checking its SHA-256,
-because the audio engine reads files. The copy is reused while it exists and is
-recreated if the operating system clears the temporary directory.
+Media files are read from one persistent directory,
+`<application support>/media/<sha256>.<ext>`, next to `psitta.db`. `MediaStore`
+manages it. Bundled audio also stays in the application's Flutter assets, and its
+media record has an `asset://` path. On first use, `MediaStore` copies the asset
+into the directory, after checking its SHA-256. It checks an existing file once
+per run and copies the asset again if the file is damaged. The directory only
+holds media that were already played.
 
 Only simple `src` and `poster` attributes are supported. URI-list attributes
 such as `srcset` are intentionally not resolved, and a missing media hash is an

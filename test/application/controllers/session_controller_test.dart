@@ -1,6 +1,8 @@
 import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'dart:async';
+import 'dart:io';
+import 'package:psitta/infrastructure/media/media_store.dart';
 
 import 'package:psitta/application/controllers/content_controller.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
@@ -61,6 +63,10 @@ void main() {
       contentController: ContentController(
         contentRepository: ContentRepository(database),
         mediaRepository: MediaRepository(database),
+        mediaStore: MediaStore(
+          Directory.systemTemp,
+          loadAsset: (_) => throw UnimplementedError(),
+        ),
       ),
       config: SRSConfig(newCount: 10, reviewCount: 10),
       now: clock ?? () => now,

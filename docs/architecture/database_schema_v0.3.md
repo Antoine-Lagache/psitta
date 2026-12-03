@@ -229,12 +229,14 @@ banque distinct, ni table de merge ou de parent multiple.
 ## Catalogue de fichiers média
 
 La table `media` reste une table locale de stockage, avec une ligne par contenu
-binaire distinct :
+binaire distinct. Le fichier lui-même est toujours lu dans le dossier de
+médias de l'application, sous le nom `<sha256>.<ext>` ; un média livré y est
+copié depuis son asset lors de sa première lecture.
 
 | Colonne | Rôle |
 |---|---|
 | `id INTEGER PRIMARY KEY` | Clé locale utilisée par le stockage |
-| `path TEXT NOT NULL` | Chemin local du fichier |
+| `path TEXT NOT NULL` | Source du fichier : `asset://<chemin>` pour un média livré avec l'application |
 | `mime_type TEXT NOT NULL` | Type du fichier |
 | `size INTEGER NOT NULL` | Taille en octets |
 | `sha256 TEXT NOT NULL UNIQUE` | Identité du contenu binaire |

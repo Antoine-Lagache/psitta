@@ -129,5 +129,5 @@ The manifest records this UID. Independent builds of the same corpus must
 produce the same bank rows; the snapshot equivalence test checks this.
 
 The frozen root includes the official audio references and has the same UID on
-every device. Audio bytes are copied to the local temporary media cache on first
+every device. Audio bytes are copied to the local media directory on first
 render. Learner progress is stored separately from the frozen corpus.

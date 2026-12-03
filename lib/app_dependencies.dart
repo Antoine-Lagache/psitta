@@ -5,7 +5,11 @@ import 'package:psitta/application/controllers/progress_controller.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/controllers/settings_controller.dart';
 import 'package:psitta/application/controllers/statistic_controller.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:psitta/infrastructure/media/media_store.dart';
 import 'package:psitta/infrastructure/persistence/database/sqlite_database.dart';
 import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
@@ -31,7 +35,7 @@ class AppDependencies {
   late final ProgressController progressController;
   late final ContentRenderer contentRenderer;
 
-  AppDependencies._(this._database) {
+  AppDependencies._(this._database, MediaStore mediaStore) {
     final connection = _database.database;
     final contentRepository = ContentRepository(connection);
     final exerciseRepository = ExerciseRepository(connection);
@@ -54,6 +58,7 @@ class AppDependencies {
     contentController = ContentController(
       contentRepository: contentRepository,
       mediaRepository: MediaRepository(connection),
+      mediaStore: mediaStore,
     );
     sessionController = SessionController(
       learningBankRepository: learningBankRepository,
@@ -83,7 +88,16 @@ class AppDependencies {
         onContentUpdate?.call();
         await migration.migrateIfNeeded();
       }
-      return AppDependencies._(database);
+      final mediaStore = MediaStore(
+        Directory(
+          '${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}media',
+        ),
+        loadAsset: (path) async {
+          final data = await rootBundle.load(path);
+          return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        },
+      );
+      return AppDependencies._(database, mediaStore);
     } on Object {
       await database.close();
       rethrow;
