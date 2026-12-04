@@ -70,6 +70,7 @@ class AppDependencies {
       contentController: contentController,
       dailyStreakController: dailyStreakController,
       profileRepository: profileRepository,
+      appSettingRepository: appSettingRepository,
     );
     statisticController = StatisticController(
       learningBankRepository: learningBankRepository,

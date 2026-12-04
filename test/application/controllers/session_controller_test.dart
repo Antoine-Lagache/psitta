@@ -21,6 +21,8 @@ import 'package:psitta/infrastructure/persistence/repositories/media_repository.
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 import 'package:psitta/domain/learning_bank/session_profile.dart';
+import 'package:psitta/domain/time/day_start.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
@@ -58,9 +60,11 @@ void main() {
     DateTime Function()? clock,
     Duration Function()? elapsedClock,
     SessionProfileRepository? profiles,
+    AppSettingRepository? settings,
   }) {
     return SessionController(
       profileRepository: profiles,
+      appSettingRepository: settings,
       learningBankRepository: LearningBankRepository(database),
       sessionRepository: sessions ?? sessionRepository,
       exerciseRepository: exerciseRepository,
@@ -111,6 +115,24 @@ void main() {
         StartSessionResult.started,
       );
       expect(controller.remainingExerciseCount, 2);
+    });
+
+    test('started and resumed sessions use the configured day start', () async {
+      await createWordExercise();
+      final settings = AppSettingRepository(database);
+      await settings.setDayStart(const DayStart(hour: 6, minute: 30));
+      final controller = createController(settings: settings);
+
+      expect(
+        await controller.startNewSession(SessionType.wordSession),
+        StartSessionResult.started,
+      );
+      expect(controller.config.dayStart, const DayStart(hour: 6, minute: 30));
+
+      await controller.pauseSession();
+      await settings.setDayStart(const DayStart(hour: 2, minute: 0));
+      expect(await controller.resumeActiveSession(SessionType.wordSession), isTrue);
+      expect(controller.config.dayStart, const DayStart(hour: 2, minute: 0));
     });
 
     test('does not persist an empty session', () async {

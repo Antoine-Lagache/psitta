@@ -42,8 +42,10 @@ application workflow for:
 When a session starts, the controller reads the bank's active session profile:
 it sets the new-exercise and review limits, and hides the session types the
 profile disables (a type stays visible while one of its sessions is active). A
-session already started keeps its values after a profile change. SRS parameters
-come from the default `SRSConfig` owned by the controller.
+session already started keeps its values after a profile change. Starting or
+resuming a session also reads the global day start, which decides when an
+answer completes an exercise. SRS parameters come from the default `SRSConfig`
+owned by the controller.
 
 ### `ContentController`
 

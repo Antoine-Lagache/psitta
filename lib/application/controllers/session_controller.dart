@@ -12,6 +12,7 @@ import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/domain/srs/srs_config.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 
 /// Coordinates the application use cases for starting and running a session.
@@ -50,6 +51,7 @@ class SessionController {
   final ExerciseRepository _exerciseRepository;
   final DailyStreakController? _dailyStreakController;
   final SessionProfileRepository? _profileRepository;
+  final AppSettingRepository? _appSettingRepository;
   final ContentController _contentController;
   final DateTime Function() _now;
   final Duration Function() _elapsedNow;
@@ -64,6 +66,7 @@ class SessionController {
     required ContentController contentController,
     DailyStreakController? dailyStreakController,
     SessionProfileRepository? profileRepository,
+    AppSettingRepository? appSettingRepository,
     SRSConfig? config,
     DateTime Function()? now,
     Duration Function()? elapsedNow,
@@ -72,6 +75,7 @@ class SessionController {
        _exerciseRepository = exerciseRepository,
        _dailyStreakController = dailyStreakController,
        _profileRepository = profileRepository,
+       _appSettingRepository = appSettingRepository,
        _contentController = contentController,
        _config = config ?? SRSConfig(),
        _now = now ?? DateTime.now,
@@ -82,6 +86,7 @@ class SessionController {
   /// Reads the bank's active profile. Its limits apply to sessions started
   /// afterwards; a session in progress keeps the exercises it was given.
   Future<void> _applyActiveProfile() async {
+    await _applyDayStart();
     final repository = _profileRepository;
     if (repository == null) return;
     final values = (await repository.getProfiles()).active.values;
@@ -92,6 +97,14 @@ class SessionController {
       newCharacterCount: values.newCountFor('character'),
       reviewCount: values.maxReviewCount,
     );
+  }
+
+  /// Reads the global day start. A started or resumed session uses the value
+  /// read at that moment.
+  Future<void> _applyDayStart() async {
+    final repository = _appSettingRepository;
+    if (repository == null) return;
+    _config = _config.copyWith(dayStart: await repository.getDayStart());
   }
 
   /// Creates, starts, and persists a session from due and new exercises.
@@ -155,6 +168,7 @@ class SessionController {
         return false;
       }
 
+      await _applyDayStart();
       final session = await _sessionRepository.getActiveSession(activeSession, config);
       session.resumeSession(_now());
       _startTimingSegment();

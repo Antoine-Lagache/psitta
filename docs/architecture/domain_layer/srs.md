@@ -20,8 +20,8 @@ and the answer timestamp. `FsrsSchedulerConfig` exposes the 21 model weights,
 desired retention, learning and relearning steps, maximum interval, and
 fuzzing option. Its defaults use the FSRS defaults, except fuzzing is disabled
 so a preview and its submitted answer have the same interval. `SRSConfig`
-contains this scheduler configuration as well as session limits and the day
-boundary. Parameter optimization is not integrated.
+contains this scheduler configuration as well as session limits and the
+learning day start. Parameter optimization is not integrated.
 
 The scheduler owns card memory state. `ExerciseStatus` separately controls the
 current session, and `SessionScheduler` decides which exercise is presented
@@ -50,8 +50,9 @@ Easy but now expose FSRS Hard.
 
 Learning and relearning cards both count as `isInLearning`. A failed review can
 therefore remain in the active session for a relearning step. The exercise
-completion rule still uses the configured day boundary and whether FSRS has
-left its learning/relearning phase. Session limits and the day boundary remain
+completion rule still uses the learning day start (an answer completes the
+exercise when its interval reaches the next learning day) and whether FSRS has
+left its learning/relearning phase. Session limits and the day start remain
 in `SRSConfig`; the former SM-2 coefficients have been removed from active
 configuration.
 

@@ -97,14 +97,8 @@ abstract class Exercise {
 
     srsState.applyAnswer(answer, config.fsrsScheduler);
 
-    DateTime nextDay = DateTime(
-      answer.at.year,
-      answer.at.month,
-      answer.at.day,
-    ).add(config.dayBoundary);
-    if (!nextDay.isAfter(answer.at)) {
-      nextDay = nextDay.add(const Duration(days: 1));
-    }
+    // Start of the next learning day, in the device's local time.
+    final nextDay = config.dayStart.rangeOf(answer.at.toLocal()).end;
 
     if (answer.at.add(srsState.interval).isAfter(nextDay) && !srsState.isInLearning) {
       status = ExerciseStatus.completed;
