@@ -8,6 +8,7 @@ import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/sessions/session_result.dart';
 import 'package:psitta/domain/sessions/session_type.dart';
 import 'package:psitta/domain/srs/grade.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
@@ -16,6 +17,7 @@ import 'package:psitta/infrastructure/persistence/repositories/exercise_reposito
 /// Builds application statistics from persisted sessions and answer history.
 class StatisticController {
   final LearningBankRepository _learningBankRepository;
+  final AppSettingRepository _appSettingRepository;
   final SessionRepository _sessionRepository;
   final ExerciseHistoryRepository _exerciseHistoryRepository;
   final ExerciseRepository? _exerciseRepository;
@@ -23,11 +25,13 @@ class StatisticController {
 
   StatisticController({
     required LearningBankRepository learningBankRepository,
+    required AppSettingRepository appSettingRepository,
     required SessionRepository sessionRepository,
     required ExerciseHistoryRepository exerciseHistoryRepository,
     ExerciseRepository? exerciseRepository,
     DailyStreakController? dailyStreakController,
   }) : _learningBankRepository = learningBankRepository,
+       _appSettingRepository = appSettingRepository,
        _sessionRepository = sessionRepository,
        _exerciseHistoryRepository = exerciseHistoryRepository,
        _exerciseRepository = exerciseRepository,
@@ -50,6 +54,14 @@ class StatisticController {
       mastered: mastered,
       byType: byType,
     );
+  }
+
+  /// UTC bounds of the current learning day, which starts at the configured
+  /// day start rather than at midnight.
+  Future<({DateTime start, DateTime end})> getTodayRange([DateTime? now]) async {
+    final dayStart = await _appSettingRepository.getDayStart();
+    final range = dayStart.rangeOf((now ?? DateTime.now()).toLocal());
+    return (start: range.start.toUtc(), end: range.end.toUtc());
   }
 
   Future<int> getDailyStreak() => _dailyStreakController?.getCurrent() ?? Future.value(0);

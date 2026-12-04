@@ -10,7 +10,7 @@ resume an unfinished session.
 
 ```mermaid
 flowchart TD
-    BANK["Learning bank and frozen commits"] --> CHANGES["Bank changes: content, sentences, exercises, settings"]
+    BANK["Learning bank and frozen commits"] --> CHANGES["Bank changes: content, sentences, exercises, session profiles"]
     BANK --> PROGRESS["Exercise progress and FSRS state"]
     CHANGES --> PROGRESS
     PROGRESS --> HISTORY["Answer history"]
@@ -30,7 +30,7 @@ version 3 schema is described table by table in the
 | Progress | `exercise_progress`, `srs_state`, `sentence_instance_progress` | One local progression per bank exercise, its FSRS card, and per-sentence state |
 | History | `exercise_history` | Immutable submitted-answer events, optionally tied to a sentence change |
 | Session | `session_result`, `session_result_status_count`, `active_session_exercise` | Aggregate statistics and unfinished-session snapshots |
-| Preferences | `app_setting` | Local key/value preferences and the daily streak |
+| Preferences | `app_setting` | Global key/value settings and the daily streak |
 
 Learning content lives only in `bank_change`. Each `exercise_progress` row
 points to the exact change that defines its exercise, and the repository

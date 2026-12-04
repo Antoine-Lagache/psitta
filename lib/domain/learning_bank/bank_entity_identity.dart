@@ -34,8 +34,12 @@ final class MediaIdentity extends BankEntityIdentity<String> {
   const MediaIdentity(super.value);
 }
 
-final class SettingIdentity extends BankEntityIdentity<(String, String)> {
-  const SettingIdentity(super.value);
+final class SessionProfileIdentity extends BankEntityIdentity<String> {
+  const SessionProfileIdentity(super.value);
+}
+
+final class SessionProfileListIdentity extends BankEntityIdentity<Null> {
+  const SessionProfileListIdentity() : super(null);
 }
 
 final class LearningBankIdentity extends BankEntityIdentity<Null> {

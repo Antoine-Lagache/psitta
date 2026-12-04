@@ -1,5 +1,8 @@
+import 'package:psitta/domain/time/day_start.dart';
 import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 
+/// Counts consecutive learning days. A day begins at the configured [DayStart];
+/// changing it only affects how later activity is dated.
 class DailyStreakController {
   static const _countKey = 'statistics.daily_streak.count';
   static const _dateKey = 'statistics.daily_streak.local_date';
@@ -17,10 +20,13 @@ class DailyStreakController {
     final lastDate = await _settings.get(_dateKey);
     final lastOffset = int.tryParse(await _settings.get(_offsetKey) ?? '');
     final lastInstant = DateTime.tryParse(await _settings.get(_instantKey) ?? '');
+    final dayStart = await _settings.getDayStart();
     final localNow = (now ?? DateTime.now()).toLocal();
-    final today = _dateKeyOf(localNow);
+    final today = _dateKeyOf(dayStart.dateOf(localNow));
     final activityToday =
-        count > 0 && lastInstant != null && _dateKeyOf(lastInstant.toLocal()) == today;
+        count > 0 &&
+        lastInstant != null &&
+        _dateKeyOf(dayStart.dateOf(lastInstant.toLocal())) == today;
 
     if (count == 0 || lastDate == null) {
       return (count: 0, activityToday: false);
@@ -40,10 +46,10 @@ class DailyStreakController {
     return (count: currentCount, activityToday: activityToday);
   }
 
-  /// Counts local calendar days; an offset change re-anchors without a reset.
+  /// Counts local learning days; an offset change re-anchors without a reset.
   Future<void> recordActivity(DateTime instant) async {
     final local = instant.toLocal();
-    final date = _dateKeyOf(local);
+    final date = _dateKeyOf((await _settings.getDayStart()).dateOf(local));
     final offset = local.timeZoneOffset.inMinutes;
     final previousDate = await _settings.get(_dateKey);
     final previousOffset = int.tryParse(await _settings.get(_offsetKey) ?? '');

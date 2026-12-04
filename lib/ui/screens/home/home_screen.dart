@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/models/session/session_overview.dart';
-import 'package:psitta/domain/sessions/session_type.dart';
 import 'package:psitta/ui/presentation/content/content_renderer.dart';
 import 'package:psitta/ui/presentation/load_error_content.dart';
 import 'package:psitta/ui/screens/home/home_content.dart';
@@ -14,13 +13,11 @@ import 'package:psitta/ui/screens/learning/learning_screen.dart';
 class HomeScreen extends StatefulWidget {
   final SessionController sessionController;
   final ContentRenderer contentRenderer;
-  final bool characterSessionsEnabled;
   final ValueListenable<int>? refreshSignal;
 
   const HomeScreen({
     required this.sessionController,
     required this.contentRenderer,
-    this.characterSessionsEnabled = true,
     this.refreshSignal,
     super.key,
   });
@@ -154,14 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return HomeContent(
-      overviews: snapshot.requireData
-          .where(
-            (overview) =>
-                widget.characterSessionsEnabled ||
-                overview.hasActiveSession ||
-                overview.sessionType != SessionType.characterSession,
-          )
-          .toList(),
+      overviews: snapshot.requireData,
       onRefresh: _reload,
       onSessionSelected: _selectSession,
       onSessionAbandon: (overview) => _abandonSession(overview),

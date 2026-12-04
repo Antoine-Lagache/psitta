@@ -46,7 +46,7 @@ class _PsittaBootstrapState extends State<PsittaBootstrap> {
         },
       );
 
-      final savedTheme = await dependencies.settingsController.get('appearance.theme');
+      final savedTheme = await dependencies.settingsController.getTheme();
       widget.themeVariant?.value = switch (savedTheme) {
         'dark' => AppThemeVariant.dark,
         'psitta' => AppThemeVariant.psitta,

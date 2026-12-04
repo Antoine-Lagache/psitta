@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../identity/entity_id.dart';
 import 'bank_entity_identity.dart';
+import 'session_profile.dart';
 
 /// One change to one logical entity, stored as a typed JSON payload.
 ///
@@ -94,11 +95,12 @@ final class BankChange {
       _requiredId('filename');
       _requiredId('mime_type');
       _requiredInteger('size');
-    } else if (changeType == 'add setting' || changeType == 'update setting') {
-      final value = payload['value'];
-      if (value is! String && value is! num && value is! bool) {
-        throw ArgumentError('Bank settings require scalar JSON values');
-      }
+    } else if (changeType == 'add session profile' ||
+        changeType == 'update session profile') {
+      SessionProfile.fromPayload(payload);
+    } else if (changeType == 'add session profile list' ||
+        changeType == 'update session profile list') {
+      SessionProfileList.fromPayload(payload);
     }
   }
 
@@ -109,8 +111,10 @@ final class BankChange {
     'add sentence' => SentenceIdentity(_requiredInteger('sentence_id')),
     'add content' => ContentIdentity(_requiredInteger('content_id')),
     'add media' || 'remove media' => MediaIdentity(_requiredId('sha256')),
-    'add setting' ||
-    'update setting' => SettingIdentity((_requiredId('profile'), _requiredId('key'))),
+    'add session profile' ||
+    'update session profile' => SessionProfileIdentity(_requiredId('profile_id')),
+    'add session profile list' ||
+    'update session profile list' => const SessionProfileListIdentity(),
     _ => throw ArgumentError.value(changeType, 'changeType', 'Unsupported change type'),
   };
 

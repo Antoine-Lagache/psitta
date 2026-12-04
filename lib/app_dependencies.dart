@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:psitta/infrastructure/media/media_store.dart';
 import 'package:psitta/infrastructure/persistence/database/sqlite_database.dart';
 import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
 import 'package:psitta/infrastructure/persistence/repositories/content_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
@@ -44,8 +45,10 @@ class AppDependencies {
       connection,
       exerciseRepository: exerciseRepository,
     );
-    final dailyStreakController = DailyStreakController(AppSettingRepository(connection));
-    settingsController = SettingsController(AppSettingRepository(connection));
+    final appSettingRepository = AppSettingRepository(connection);
+    final dailyStreakController = DailyStreakController(appSettingRepository);
+    final profileRepository = SessionProfileRepository(connection);
+    settingsController = SettingsController(appSettingRepository, profileRepository);
     progressController = ProgressController(
       ProgressRepository(connection),
       DatabaseBackupRepository(
@@ -66,9 +69,11 @@ class AppDependencies {
       exerciseRepository: exerciseRepository,
       contentController: contentController,
       dailyStreakController: dailyStreakController,
+      profileRepository: profileRepository,
     );
     statisticController = StatisticController(
       learningBankRepository: learningBankRepository,
+      appSettingRepository: appSettingRepository,
       sessionRepository: sessionRepository,
       exerciseHistoryRepository: ExerciseHistoryRepository(connection),
       exerciseRepository: exerciseRepository,

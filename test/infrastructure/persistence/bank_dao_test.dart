@@ -27,8 +27,8 @@ void main() {
   BankChange setting(CommitUid uid, int id, {BankChangeRef? previous}) => BankChange(
     ref: BankChangeRef(commitUid: uid, changeId: id),
     previousChangeRef: previous,
-    changeType: previous == null ? 'add setting' : 'update setting',
-    payload: {'profile': 'default', 'key': 'limit', 'value': id},
+    changeType: previous == null ? 'add session profile' : 'update session profile',
+    payload: {'profile_id': 'default', 'title': 'Profile $id'},
   );
 
   setUp(() async {

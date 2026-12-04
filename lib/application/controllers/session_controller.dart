@@ -12,6 +12,7 @@ import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/domain/srs/srs_config.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 
 /// Coordinates the application use cases for starting and running a session.
 class SessionController {
@@ -48,6 +49,7 @@ class SessionController {
   final SessionRepository _sessionRepository;
   final ExerciseRepository _exerciseRepository;
   final DailyStreakController? _dailyStreakController;
+  final SessionProfileRepository? _profileRepository;
   final ContentController _contentController;
   final DateTime Function() _now;
   final Duration Function() _elapsedNow;
@@ -61,6 +63,7 @@ class SessionController {
     required ExerciseRepository exerciseRepository,
     required ContentController contentController,
     DailyStreakController? dailyStreakController,
+    SessionProfileRepository? profileRepository,
     SRSConfig? config,
     DateTime Function()? now,
     Duration Function()? elapsedNow,
@@ -68,26 +71,26 @@ class SessionController {
        _sessionRepository = sessionRepository,
        _exerciseRepository = exerciseRepository,
        _dailyStreakController = dailyStreakController,
+       _profileRepository = profileRepository,
        _contentController = contentController,
        _config = config ?? SRSConfig(),
        _now = now ?? DateTime.now,
        _elapsedNow = elapsedNow ?? _readDefaultMonotonicClock;
 
-  /// Applies session limits selected by the user for future sessions.
-  void updateSessionLimits({
-    required int newWordCount,
-    required int newSentenceCount,
-    required int newCharacterCount,
-    required int reviewCount,
-  }) {
-    if (hasActiveSession) {
-      throw StateError('Session limits cannot change during an active session');
-    }
+  Set<String> _hiddenExerciseTypes = const {};
+
+  /// Reads the bank's active profile. Its limits apply to sessions started
+  /// afterwards; a session in progress keeps the exercises it was given.
+  Future<void> _applyActiveProfile() async {
+    final repository = _profileRepository;
+    if (repository == null) return;
+    final values = (await repository.getProfiles()).active.values;
+    _hiddenExerciseTypes = values.hiddenExerciseTypes;
     _config = _config.copyWith(
-      newCount: newWordCount,
-      newSentenceCount: newSentenceCount,
-      newCharacterCount: newCharacterCount,
-      reviewCount: reviewCount,
+      newCount: values.newCountFor('word'),
+      newSentenceCount: values.newCountFor('sentence'),
+      newCharacterCount: values.newCountFor('character'),
+      reviewCount: values.maxReviewCount,
     );
   }
 
@@ -103,6 +106,7 @@ class SessionController {
         return StartSessionResult.activeSessionAlreadyExists;
       }
 
+      await _applyActiveProfile();
       final bank = await _learningBankRepository.requireSingleBank();
       final exerciseType = _exerciseTypeFor(sessionType);
 
@@ -159,13 +163,19 @@ class SessionController {
     });
   }
 
-  /// Builds the home-screen counts for every supported session type.
+  /// Builds the home-screen counts for every session type that the active
+  /// profile shows. A hidden type remains listed while a session is in progress.
   Future<List<SessionOverview>> getSessionOverviews() async {
+    await _applyActiveProfile();
     final activeSessions = await _sessionRepository.getAllActiveSessionResult();
     final overviews = <SessionOverview>[];
 
     for (final sessionType in SessionType.values) {
       final activeSession = _mostRecentSessionOfType(activeSessions, sessionType);
+      if (activeSession == null &&
+          _hiddenExerciseTypes.contains(_exerciseTypeFor(sessionType))) {
+        continue;
+      }
 
       final overview = activeSession == null
           ? await _buildNewSessionOverview(sessionType)

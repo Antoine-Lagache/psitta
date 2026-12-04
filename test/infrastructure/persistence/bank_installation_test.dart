@@ -54,10 +54,10 @@ void main() {
       'priority_order': 2,
       'training_count_max': 0,
     }),
-    change(6, 'add setting', {
-      'profile': 'default',
-      'key': 'sessions.words.new_count',
-      'value': 4,
+    change(6, 'add session profile', {'profile_id': 'custom', 'title': 'Custom'}),
+    change(7, 'add session profile list', {
+      'profile_ids': ['custom'],
+      'active_profile_id': 'custom',
     }),
   ];
 
@@ -108,21 +108,6 @@ void main() {
       expect(await db.countRows(table), 0, reason: table);
     }
   });
-
-  test(
-    'local preferences override the bank default without modifying the bank',
-    () async {
-      await banks.installRoot(commit: root, changes: changes);
-      final settings = AppSettingRepository(db.database);
-      const key = 'sessions.words.new_count';
-      expect(await settings.get(key), isNull);
-      expect(await settings.getEffective(key), '4');
-      expect(await settings.getEffective('missing'), isNull);
-      await settings.set(key, '7');
-      expect(await settings.getEffective(key), '7');
-      expect(await db.countRows('bank_change'), changes.length);
-    },
-  );
 
   test('global reset preserves bank, media and local preferences', () async {
     final bankId = await banks.installRoot(commit: root, changes: changes);

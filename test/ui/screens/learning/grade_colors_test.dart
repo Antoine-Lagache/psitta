@@ -7,12 +7,11 @@ import 'package:psitta/ui/theme/app_theme.dart';
 void main() {
   for (final theme in AppThemeVariant.values) {
     testWidgets('grade colours and actions are stable in ${theme.name}', (tester) async {
-      const colours = {
-        Grade.again: Color(0xFFC62828),
-        Grade.hard: Color(0xFFFFD54F),
-        Grade.good: Color(0xFF2E7D32),
-        Grade.easy: Color(0xFF1565C0),
+      final palette = buildAppTheme(variant: theme).extension<GradeColors>()!;
+      final colours = {
+        for (final grade in Grade.values) grade: palette.background(grade),
       };
+      expect(colours.values.toSet(), hasLength(Grade.values.length));
       const labels = {
         Grade.again: 'Again',
         Grade.hard: 'Hard',

@@ -1,12 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Scrollable, width-limited column of settings sections.
+class SettingsPageList extends StatelessWidget {
+  final List<Widget> children;
+
+  const SettingsPageList({required this.children, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          itemCount: children.length,
+          itemBuilder: (context, index) => children[index],
+          separatorBuilder: (context, index) => const SizedBox(height: 16),
+        ),
+      ),
+    );
+  }
+}
+
 class SettingsSection extends StatelessWidget {
   final String title;
   final IconData icon;
   final Widget child;
 
-  const SettingsSection({required this.title, required this.icon, required this.child});
+  /// Optional control shown at the right of the title.
+  final Widget? action;
+
+  const SettingsSection({
+    required this.title,
+    required this.icon,
+    required this.child,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +51,10 @@ class SettingsSection extends StatelessWidget {
               children: [
                 Icon(icon),
                 const SizedBox(width: 10),
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
+                Expanded(
+                  child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+                ),
+                ?action,
               ],
             ),
             const SizedBox(height: 12),
@@ -40,7 +74,7 @@ class NumericSliderSetting extends StatefulWidget {
   final int sliderMax;
   final bool enabled;
   final bool allowNegative;
-  final String helperText;
+  final String? helperText;
   final ValueChanged<int> onChanged;
 
   const NumericSliderSetting({
@@ -51,8 +85,9 @@ class NumericSliderSetting extends StatefulWidget {
     required this.sliderMax,
     required this.enabled,
     required this.allowNegative,
-    required this.helperText,
+    this.helperText,
     required this.onChanged,
+    super.key,
   });
 
   @override
@@ -179,14 +214,15 @@ class NumericSliderSettingState extends State<NumericSliderSetting> {
                 ? (value) => widget.onChanged(value.round())
                 : null,
           ),
-          Text(
-            _errorText ?? widget.helperText,
-            style: _errorText == null
-                ? Theme.of(context).textTheme.bodySmall
-                : Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-          ),
+          if ((_errorText ?? widget.helperText) case final text?)
+            Text(
+              text,
+              style: _errorText == null
+                  ? Theme.of(context).textTheme.bodySmall
+                  : Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+            ),
         ],
       ),
     );

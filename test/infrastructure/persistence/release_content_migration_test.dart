@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 import 'package:psitta/infrastructure/persistence/database/migration_registry.dart';
 import 'package:psitta/infrastructure/persistence/database/psitta_sqlite_open_factory.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
@@ -94,7 +96,8 @@ Future<int> _addV02LearnerData(sqlite.SqliteDatabase db) async {
       [_sentenceExercise],
     );
     await tx.execute(
-      "INSERT INTO app_setting (key, value) VALUES ('sessions.words.new_count', '9')",
+      "INSERT INTO app_setting (key, value) VALUES ('sessions.words.new_count', '9'), "
+      "('sessions.characters.enabled', 'false'), ('sessions.reviews.max_count', '9999')",
     );
   });
   return instance;
@@ -222,16 +225,19 @@ void main() {
     );
 
     final bank = await db.get('SELECT id, head_commit_uid FROM learning_bank');
-    expect(sentenceAnswer['sentence_commit_uid'], bank['head_commit_uid']);
+    // The migrated settings live in a local draft whose parent is the root.
+    final head = await db.get('SELECT * FROM bank_commit WHERE uid = ?', [
+      bank['head_commit_uid'],
+    ]);
+    expect(head['is_frozen'], 0);
+    final root = head['parent_uid'];
+    expect(sentenceAnswer['sentence_commit_uid'], root);
     final sessions = await db.getAll('SELECT * FROM session_result ORDER BY id');
     expect(sessions.map((row) => row['id']), [6, 7]);
     expect(sessions.first['total_time_spent_microseconds'], 300000000);
     expect(sessions.last['end_at'], isNull);
     expect(sessions.every((row) => row['learning_bank_id'] == bank['id']), isTrue);
-    expect(
-      sessions.every((row) => row['bank_commit_uid'] == bank['head_commit_uid']),
-      isTrue,
-    );
+    expect(sessions.every((row) => row['bank_commit_uid'] == root), isTrue);
     expect(await db.getAll('SELECT * FROM session_result_status_count'), [
       {'id_session_result': 6, 'status_index': 2, 'number_exercise_completed': 12},
     ]);
@@ -243,11 +249,22 @@ void main() {
         'training_count': 2,
       },
     ]);
+    // Saved 0.2 values and 0.2 defaults move to the active Custom profile.
     expect(
-      (await db.get(
-        "SELECT value FROM app_setting WHERE key = 'sessions.words.new_count'",
-      ))['value'],
-      '9',
+      await db.getAll("SELECT key FROM app_setting WHERE key LIKE 'sessions.%'"),
+      isEmpty,
+    );
+    final profiles = await SessionProfileRepository(db).getProfiles();
+    expect(profiles.activeProfileId, SessionProfile.customId);
+    expect(profiles.locallyModifiedIds, {SessionProfile.customId});
+    expect(
+      profiles.active.values,
+      const SessionProfileValues(
+        newCounts: {'character': 5, 'word': 9, 'sentence': 3},
+        // 9999 meant "no limit" before the v2 review setting.
+        maxReviewCount: -1,
+        hiddenExerciseTypes: {'character'},
+      ),
     );
 
     // The runtime write paths now match the schema.
@@ -286,6 +303,11 @@ void main() {
       [await _progressOf(db, _firstKana)],
     );
     expect(kana['last_review'], isNull);
+
+    // A 0.1 learner never saved settings: Custom receives the 0.2 defaults.
+    final profiles = await SessionProfileRepository(db).getProfiles();
+    expect(profiles.activeProfileId, SessionProfile.customId);
+    expect(profiles.active.values.newCounts, {'character': 5, 'word': 4, 'sentence': 3});
   });
 
   test('a content mismatch changes nothing and the migration can be retried', () async {

@@ -2,6 +2,7 @@ import 'package:psitta/infrastructure/persistence/repositories/learning_bank_rep
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
 import 'package:psitta/domain/srs/srs_state.dart';
 import 'package:psitta/infrastructure/persistence/dao/exercise_progress_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/learning_bank_dao.dart';
@@ -41,6 +42,29 @@ final class BankFixture {
     changeType: type,
     payload: payload,
   );
+
+  /// Defines a single active custom profile with [values].
+  Future<void> addCustomProfile(SessionProfileValues values) async {
+    await database.writeTransaction((tx) async {
+      final profile = _nextId++;
+      final list = _nextId++;
+      await LearningBankRepository(database).appendChanges(tx, root, [
+        _change(
+          profile,
+          'add session profile',
+          SessionProfile(
+            id: SessionProfile.customId,
+            title: 'Custom',
+            values: values,
+          ).toPayload(),
+        ),
+        _change(list, 'add session profile list', {
+          'profile_ids': [SessionProfile.customId],
+          'active_profile_id': SessionProfile.customId,
+        }),
+      ]);
+    });
+  }
 
   Future<ExerciseProgressId> addExercise(
     String type, {

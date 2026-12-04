@@ -3,6 +3,8 @@ import 'package:psitta/infrastructure/persistence/database/migrations/v3_learnin
 import 'package:psitta/infrastructure/persistence/release/release_bank_root.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
 import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 /// Installs the v0.3 bank and carries 0.1/0.2 learner data over to it.
@@ -14,7 +16,8 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 /// 2. drops the legacy tables, including the old corpus;
 /// 3. installs the v0.3 corpus as the frozen root of the bank;
 /// 4. attaches FSRS state, sentence progress, answer history and sessions to
-///    the new exercises.
+///    the new exercises;
+/// 5. moves the session settings into the custom profile, in a local draft.
 ///
 /// Exercises are matched per type in legacy ID order, which is the source
 /// order used by every earlier importer. Each match is confirmed by comparing
@@ -60,9 +63,54 @@ final class ReleaseContentMigration {
 
       if (legacy != null && mapping != null) {
         await _attach(tx, legacy, mapping, target, bankId.value);
+        await _migrateLegacySettings(tx);
       }
     });
     return true;
+  }
+
+  /// Moves the 0.1/0.2 session settings into the custom profile and activates
+  /// it, so sessions stay the same after the update. Settings never saved
+  /// take the 0.2 defaults; an unreadable value falls back to its default.
+  Future<void> _migrateLegacySettings(sqlite.SqliteWriteContext tx) async {
+    final stored = {
+      for (final row in await tx.getAll(
+        "SELECT key, value FROM app_setting WHERE key LIKE 'sessions.%'",
+      ))
+        row['key'] as String: row['value'] as String,
+    };
+    int count(String key, int fallback, {int minimum = 0}) {
+      final value = int.tryParse(stored[key] ?? '');
+      return value == null || value < minimum || value > SessionProfileValues.maxCount
+          ? fallback
+          : value;
+    }
+
+    var reviews = count(
+      'sessions.reviews.max_count.v2',
+      count('sessions.reviews.max_count', -1, minimum: -1),
+      minimum: -1,
+    );
+    if (!stored.containsKey('sessions.reviews.max_count.v2') && reviews == 9999) {
+      reviews = SessionProfileValues.unlimitedReviews;
+    }
+    final profiles = SessionProfileRepository(database);
+    await profiles.updateCustomInTransaction(
+      tx,
+      SessionProfileValues(
+        newCounts: {
+          'character': count('sessions.characters.new_count', 5),
+          'word': count('sessions.words.new_count', 4),
+          'sentence': count('sessions.sentences.new_count', 3),
+        },
+        maxReviewCount: reviews,
+        hiddenExerciseTypes: {
+          if (stored['sessions.characters.enabled'] == 'false') 'character',
+        },
+      ),
+    );
+    await profiles.selectProfileInTransaction(tx, SessionProfile.customId);
+    await tx.execute("DELETE FROM app_setting WHERE key LIKE 'sessions.%'");
   }
 
   Future<bool> _hasBank(sqlite.SqliteReadContext tx) async =>

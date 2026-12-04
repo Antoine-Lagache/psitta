@@ -194,20 +194,17 @@ void main() {
         'training_count_max': 0,
       });
       final content = change(1, 'add content', {'content_id': 1, 'fields': []});
-      final setting = change(2, 'add setting', {
-        'profile': 'default',
-        'key': 'limit',
-        'value': 1,
+      final setting = change(2, 'add session profile', {
+        'profile_id': 'default',
+        'title': 'Default',
       });
-      final other = change(3, 'add setting', {
-        'profile': 'custom',
-        'key': 'limit',
-        'value': 1,
+      final other = change(3, 'add session profile', {
+        'profile_id': 'custom',
+        'title': 'Custom',
       });
-      final update = change(4, 'update setting', {
-        'profile': 'default',
-        'key': 'limit',
-        'value': 1,
+      final update = change(4, 'update session profile', {
+        'profile_id': 'default',
+        'title': 'Default',
       });
 
       expect(exercise.getEntityIdentity(), const ExerciseIdentity(1));
@@ -228,14 +225,16 @@ void main() {
         const SentenceIdentity(1),
         const SentenceGroupIdentity(1),
         const MediaIdentity('1'),
-        const SettingIdentity(('default', '1')),
+        const SessionProfileIdentity('1'),
+        const SessionProfileListIdentity(),
         const LearningBankIdentity(),
       };
-      expect(identities, hasLength(7));
+      expect(identities, hasLength(8));
       expect(identities.add(const ExerciseIdentity(1)), isFalse);
       expect(identities.add(const ExerciseIdentity(2)), isTrue);
       expect(identities.add(const LearningBankIdentity()), isFalse);
-      expect(identities.add(const SettingIdentity(('custom', '1'))), isTrue);
+      expect(identities.add(const SessionProfileIdentity('2')), isTrue);
+      expect(identities.add(const SessionProfileListIdentity()), isFalse);
       expect(const ExerciseIdentity(1).hashCode, const ExerciseIdentity(1).hashCode);
     });
 

@@ -20,8 +20,9 @@ attaches their learner data to the bank.
 
 `LearningBankRepository.getStateAt` rebuilds the editorial state by reading and
 decoding every change of the commit chain. The state of a frozen commit cannot
-change, so it is cached per database connection; an editable commit is always
-rebuilt. Settings and session selection rely on this cache.
+change, so it is cached per database connection. An editable draft head is
+applied on top of the cached state of its frozen parent, so only the draft's
+changes are read again. Settings and session selection rely on this cache.
 
 ### Bank installation and session snapshots
 
@@ -30,10 +31,13 @@ rebuilt. Settings and session selection rely on this cache.
 - Installation creates the local bank, one progression per active exercise, and
   its initial SRS state in one transaction.
 - Session selection reads both queues against a single editorial snapshot.
-  The recorded exercise set is immutable until the session ends. In v0.3 the
-  installed head cannot change during an active session; answer persistence
-  checks the stored membership instead of rebuilding the entire bank.
+  The recorded exercise set is immutable until the session ends. A session
+  stays valid while its commit is in the lineage of the bank head: in v0.3 only
+  session profiles change after the root. Answer persistence checks the stored
+  membership instead of rebuilding the entire bank.
 - Execution DAOs accept explicit read/write contexts. Repositories own
   transactions. A media hash never changes.
-- Settings resolve local preferences, then the bank's default profile, then
-  application defaults. Streak state is strictly local.
+- `AppSettingRepository` holds global settings and the streak state. It reads and writes
+  the learning day start (`DayStart`), shared by the streak, the statistics and the settings.
+  `SessionProfileRepository` reads the bank's session profiles and writes
+  profile changes into the bank's single draft, created on the first edit.

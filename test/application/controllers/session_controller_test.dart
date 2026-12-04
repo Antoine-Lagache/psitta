@@ -19,6 +19,8 @@ import 'package:psitta/infrastructure/persistence/repositories/exercise_history_
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/media_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
@@ -55,8 +57,10 @@ void main() {
     SessionRepository? sessions,
     DateTime Function()? clock,
     Duration Function()? elapsedClock,
+    SessionProfileRepository? profiles,
   }) {
     return SessionController(
+      profileRepository: profiles,
       learningBankRepository: LearningBankRepository(database),
       sessionRepository: sessions ?? sessionRepository,
       exerciseRepository: exerciseRepository,
@@ -83,6 +87,32 @@ void main() {
   }
 
   group('SessionController', () {
+    test('applies the active profile limits and hides its session types', () async {
+      for (var i = 0; i < 3; i++) {
+        await createWordExercise();
+      }
+      await createCharacterExercise();
+      await bank.addCustomProfile(
+        SessionProfileValues.defaults.copyWith(
+          newCounts: {'word': 2},
+          hiddenExerciseTypes: {'character'},
+        ),
+      );
+      final controller = createController(profiles: SessionProfileRepository(database));
+
+      final overviews = await controller.getSessionOverviews();
+      expect(overviews.map((overview) => overview.sessionType), [
+        SessionType.wordSession,
+        SessionType.sentenceSession,
+      ]);
+      expect(overviews.first.newExerciseCount, 2);
+      expect(
+        await controller.startNewSession(SessionType.wordSession),
+        StartSessionResult.started,
+      );
+      expect(controller.remainingExerciseCount, 2);
+    });
+
     test('does not persist an empty session', () async {
       final controller = createController();
 

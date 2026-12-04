@@ -45,13 +45,14 @@ selects them with a Material `NavigationBar`. Constructing the screens once and
 keeping them in the stack preserves their state while switching tabs.
 
 The main screens constrain their content width rather than stretching cards
-across large desktop windows. Home, Learning, and Statistics use a maximum
-width of 720 logical pixels; Settings and About use 600.
+across large desktop windows. Home, Learning, Statistics, and Settings use a
+maximum width of 720 logical pixels; About uses 600.
 
 ## Home screen
 
 `HomeScreen` requests `SessionOverview` values when it is created. It displays
-one card per `SessionType`, including the new count, review count, and one
+one card per `SessionType` that the active session profile shows (a hidden type
+stays visible while one of its sessions is in progress), including the new count, review count, and one
 contextual action:
 
 - `Start new session` when no resumable session exists;
@@ -112,16 +113,20 @@ The screen displays:
 - recorded answers by grade.
 
 An empty history produces zero-valued metrics. Pull-to-refresh repeats the
-queries, as does returning to the Statistics tab. The current Today query starts
-at local midnight and ends 24 hours later; this is not necessarily the next
-local midnight on a daylight-saving transition day.
+queries, as does returning to the Statistics tab. The Today query covers the
+current learning day, from the configured day start (04:00 by default) to the
+same local time on the next calendar date.
 
 ## Settings and About
 
-Settings selects the theme, shows or hides kana sessions, sets the session
-limits, resets all progress, and saves or restores a database backup. Restoring
+Settings has two tabs. General selects the theme and the time at which a
+learning day starts, resets all progress, and saves or restores a database
+backup. Sessions selects the bank's session profile and lists its values: the
+review limit, then each session type (enabled on Home, new exercises per
+session). Preset profiles only display their values; the Custom profile edits
+them and can be restored to the bank's values. Restoring
 an older backup migrates it, learning content included, before replacing the
-active database. Settings also links to `AboutScreen`,
+active database. The last entry of General opens `AboutScreen`,
 which presents application information and opens `https://psitta.net` and the
 GitHub repository in an external application. Link failures are caught and
 shown in a dialog whose message, URI, and caught exception are selectable.

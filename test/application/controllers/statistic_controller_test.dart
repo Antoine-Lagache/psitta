@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/application/controllers/statistic_controller.dart';
 import 'package:psitta/domain/answer/exercise_answer.dart';
@@ -33,6 +34,7 @@ void main() {
     );
     controller = StatisticController(
       learningBankRepository: LearningBankRepository(database),
+      appSettingRepository: AppSettingRepository(database),
       sessionRepository: sessionRepository,
       exerciseHistoryRepository: ExerciseHistoryRepository(database),
     );

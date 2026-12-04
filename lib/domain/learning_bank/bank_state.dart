@@ -10,7 +10,18 @@ final class BankState {
   final List<BankCommit> commits;
   final Map<BankEntityIdentity<Object?>, BankChangeRef> activeEntities;
 
-  BankState._(this.headCommitUid, this.commits, this.activeEntities);
+  // Dependency index kept so that a child commit can be applied on top of
+  // this state without replaying its ancestors.
+  final Map<BankEntityIdentity<Object?>, List<BankEntityIdentity<Object?>>> _links;
+  final Map<BankEntityIdentity<Object?>, int> _sentenceTraining;
+
+  BankState._(
+    this.headCommitUid,
+    this.commits,
+    this.activeEntities,
+    this._links,
+    this._sentenceTraining,
+  );
 
   /// Consumes commits from root to head, and changes in ascending change ID order.
   /// The loader may release each commit's payloads before reading the next one.
@@ -20,14 +31,32 @@ final class BankState {
   ) async {
     final history = List<BankCommit>.unmodifiable(commits);
     if (history.isEmpty) throw ArgumentError('A bank must contain a root commit');
-    final active = <BankEntityIdentity<Object?>, BankChangeRef>{};
-    // Only retain the dependency index during reconstruction, not full payloads.
-    final links = <BankEntityIdentity<Object?>, List<BankEntityIdentity<Object?>>>{};
-    final sentenceTraining = <BankEntityIdentity<Object?>, int>{};
-    final seen = <CommitUid>{};
-    CommitUid? parent;
-    var parentFrozen = true;
-    for (final commit in history) {
+    return _apply(null, history, loadChanges);
+  }
+
+  /// Applies [children], from this head's child downwards, to this state.
+  Future<BankState> extend(
+    Iterable<BankCommit> children,
+    Future<Iterable<BankChange>> Function(CommitUid) loadChanges,
+  ) => _apply(this, List.unmodifiable(children), loadChanges);
+
+  static Future<BankState> _apply(
+    BankState? base,
+    List<BankCommit> added,
+    Future<Iterable<BankChange>> Function(CommitUid) loadChanges,
+  ) async {
+    final history = [...?base?.commits, ...added];
+    final active = <BankEntityIdentity<Object?>, BankChangeRef>{...?base?.activeEntities};
+    final links = <BankEntityIdentity<Object?>, List<BankEntityIdentity<Object?>>>{
+      ...?base?._links,
+    };
+    final sentenceTraining = <BankEntityIdentity<Object?>, int>{
+      ...?base?._sentenceTraining,
+    };
+    final seen = <CommitUid>{...?base?.commits.map((commit) => commit.uid)};
+    CommitUid? parent = base?.headCommitUid;
+    var parentFrozen = base?.commits.last.isFrozen ?? true;
+    for (final commit in added) {
       if (commit.parentUid != parent || !seen.add(commit.uid)) {
         throw ArgumentError('Commits must form a linear root-to-head ancestry');
       }
@@ -76,6 +105,7 @@ final class BankState {
             sentenceTraining.remove(identity);
           } else {
             active[identity] = change.ref;
+            links[identity] = _references(change);
           }
         }
       }
@@ -103,7 +133,13 @@ final class BankState {
       parent = commit.uid;
       parentFrozen = commit.isFrozen;
     }
-    return BankState._(history.last.uid, history, Map.unmodifiable(active));
+    return BankState._(
+      history.last.uid,
+      List.unmodifiable(history),
+      Map.unmodifiable(active),
+      links,
+      sentenceTraining,
+    );
   }
 
   static List<BankEntityIdentity<Object?>> _references(BankChange change) {
@@ -126,6 +162,10 @@ final class BankState {
             for (final hash in mediaHashesInHtml(field['text_value'] as String))
               MediaIdentity(hash),
         ],
+      ],
+      'add session profile list' || 'update session profile list' => [
+        for (final id in payload['profile_ids'] as List)
+          SessionProfileIdentity(id as String),
       ],
       _ => [],
     };

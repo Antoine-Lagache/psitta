@@ -1,5 +1,6 @@
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_entity_identity.dart';
+import 'package:psitta/infrastructure/persistence/dao/bank_commit_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/learning_bank_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_session_result_dao.dart';
 import 'package:psitta/infrastructure/persistence/dao/bank_session_exercise_dao.dart';
@@ -30,9 +31,8 @@ class SessionRepository {
     List<ExerciseResume> resumes,
   ) async {
     final bank = result.bankId;
-    final installed = await LearningBankDao().getById(tx, bank);
-    if (installed == null || installed.headCommitUid != result.commitUid) {
-      throw StateError('Session must use the installed bank head');
+    if (!await _isInBankLineage(tx, result)) {
+      throw StateError('Session must use a commit of the installed bank');
     }
     final state = await LearningBankRepository(database).getStateAt(tx, result.commitUid);
     final activeExercises = state.activeEntities.entries
@@ -48,6 +48,16 @@ class SessionRepository {
         throw StateError('Session progression is not active at its recorded commit');
       }
     }
+  }
+
+  /// A session keeps the commit it started on. Only settings can change after
+  /// the bank root in 0.3, so any commit of the head's lineage still holds the
+  /// session's exercises.
+  Future<bool> _isInBankLineage(sqlite.SqliteReadContext tx, SessionResult result) async {
+    final bank = await LearningBankDao().getById(tx, result.bankId);
+    if (bank == null) return false;
+    final lineage = await BankCommitDao().getAncestry(tx, bank.headCommitUid);
+    return lineage.any((commit) => commit.uid == result.commitUid);
   }
 
   Future<SessionResultId> save(Session session) {
@@ -120,7 +130,6 @@ class SessionRepository {
     final id = result.id;
     if (id == null) throw ArgumentError('Session has no ID');
     // The original exercise set was validated when the session was saved.
-    // In v0.3 bank activation cannot change during an active session.
     final stored = await _bankSnapshots.getAll(tx, id);
     final current = session.getResumeList();
     final storedIds = stored.map((resume) => resume.exerciseId).toSet();
@@ -130,9 +139,8 @@ class SessionRepository {
         !storedIds.containsAll(currentIds)) {
       throw StateError('Cannot change the exercise set of a persisted session');
     }
-    final bank = await LearningBankDao().getById(tx, result.bankId);
-    if (bank == null || bank.headCommitUid != result.commitUid) {
-      throw StateError('Session bank head has changed');
+    if (!await _isInBankLineage(tx, result)) {
+      throw StateError('Session commit is no longer in the bank lineage');
     }
     final resumes = result.endAt == null ? current : <ExerciseResume>[];
     await _bankResults.update(tx, result);

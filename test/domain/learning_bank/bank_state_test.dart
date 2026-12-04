@@ -52,15 +52,13 @@ void main() {
       'mime_type': 'audio/ogg',
       'size': 5,
     });
-    final setting = change(root, 5, 'add setting', {
-      'profile': 'p',
-      'key': 'k',
-      'value': 1,
+    final setting = change(root, 5, 'add session profile', {
+      'profile_id': 'p',
+      'title': 'Profile',
     });
-    final replacement = change(head, 3, 'update setting', {
-      'profile': 'p',
-      'key': 'k',
-      'value': 1,
+    final replacement = change(head, 3, 'update session profile', {
+      'profile_id': 'p',
+      'title': 'Renamed',
     }, previous: setting.ref);
     final readded = change(head, 2, 'add media', {
       'sha256': 'a',
@@ -88,7 +86,7 @@ void main() {
       const ExerciseIdentity(1): word.ref,
       const ContentIdentity(1): content.ref,
       const MediaIdentity('a'): readded.ref,
-      const SettingIdentity(('p', 'k')): replacement.ref,
+      const SessionProfileIdentity('p'): replacement.ref,
     });
     expect(() => state.activeEntities.clear(), throwsUnsupportedError);
     expect(() => state.commits.clear(), throwsUnsupportedError);

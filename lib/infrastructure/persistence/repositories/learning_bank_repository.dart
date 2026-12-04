@@ -44,18 +44,24 @@ final class LearningBankRepository {
   /// A frozen commit and its ancestors can no longer change, so their state is
   /// built once per database connection. Reconstruction reads and decodes every
   /// change of the bank, which is too slow to repeat for each setting or
-  /// session lookup.
+  /// session lookup. An unfrozen draft is applied on top of its cached parent.
   Future<BankState> getStateAt(sqlite.SqliteReadContext tx, CommitUid head) async {
     final cache = _frozenStates[database] ??= {};
     final cached = cache[head];
     if (cached != null) return cached;
     final ancestry = await _commits.getAncestry(tx, head);
-    final state = await BankState.build(
-      ancestry.reversed,
+    final drafts = ancestry.takeWhile((commit) => !commit.isFrozen).toList();
+    if (drafts.length == ancestry.length) {
+      // No frozen commit to cache, as in some test fixtures.
+      return BankState.build(ancestry.reversed, (uid) => _changes.getByCommit(tx, uid));
+    }
+    final frozenHead = ancestry[drafts.length].uid;
+    final frozen = cache[frozenHead] ??= await BankState.build(
+      ancestry.skip(drafts.length).toList().reversed,
       (uid) => _changes.getByCommit(tx, uid),
     );
-    if (ancestry.first.isFrozen) cache[head] = state;
-    return state;
+    if (drafts.isEmpty) return frozen;
+    return frozen.extend(drafts.reversed, (uid) => _changes.getByCommit(tx, uid));
   }
 
   static final _frozenStates = Expando<Map<CommitUid, BankState>>();
@@ -108,15 +114,15 @@ final class LearningBankRepository {
     Iterable<BankChange> changes,
   ) async {
     final parent = commit.parentUid;
-    final ancestry = parent == null
-        ? <BankCommit>[]
-        : await _commits.getAncestry(tx, parent);
     final ordered = changes.toList()
       ..sort((a, b) => a.ref.changeId.compareTo(b.ref.changeId));
-    return BankState.build([...ancestry.reversed, commit], (uid) async {
+    Future<Iterable<BankChange>> load(CommitUid uid) async {
       if (uid == commit.uid) return ordered;
       return _changes.getByCommit(tx, uid);
-    });
+    }
+
+    if (parent == null) return BankState.build([commit], load);
+    return (await getStateAt(tx, parent)).extend([commit], load);
   }
 
   /// Installs the official frozen root with fresh local progress atomically.

@@ -17,12 +17,12 @@ restent en Dart.
 - `learning_bank.id` est un identifiant local à la base utilisateur. La table
   liste les banques installées et pointe vers leur commit courant.
 - Les définitions d'exercices, les textes, les phrases, les langues, la
-  description, les paramètres par défaut et les opérations sur les médias sont
+  description, les profils de session et les opérations sur les médias sont
   des changements de banque. Leur état courant est résolu depuis la chaîne de
   commits.
 - Les identifiants d'entité sont dans `payload_json`. Le type d'entité et
   l'opération sont portés par `change_type` (par exemple `add exercise` ou
-  `update setting`) ; le payload contient l'identifiant entier local au type et au commit et l'état complet
+  `update session profile`) ; le payload contient l'identifiant entier local au type et au commit et l'état complet
   de l'entité. Un commit ne peut contenir qu'un changement par entité, sauf
   une suppression suivie d'un ajout (change_id croissant).
 - `media` est un catalogue local des fichiers physiques. Le SHA-256 identifie
@@ -86,18 +86,19 @@ le JSON. La liste des valeurs de `change_type` retenue pour la 0.3 est :
 - `add content`
 - `add media`
 - `remove media`
-- `add setting`
-- `update setting`
+- `add session profile`
+- `update session profile`
+- `add session profile list`
+- `update session profile list`
 
 Le premier changement du commit racine est exactement un `add learning bank`.
 Son payload contient `source_language`, `target_language`, `name` (chaînes non
 vides) et éventuellement `description` (chaîne). Il est unique dans la lignée
 et non modifiable en 0.3. Les autres changements peuvent suivre dans le même
 commit. Le format 1 est le seul format accepté en 0.3 ; chaque changement
-hérite du `format_version` de son commit. Les modifications de paramètres sont des changements
-distincts par clé. La réinitialisation des paramètres du brouillon supprime les
-changements correspondants de ce brouillon ; il n'y a pas de `remove setting`
-en 0.3.
+hérite du `format_version` de son commit. Un profil de session et la liste des
+profils sont deux types d'entité distincts (voir « Paramètres ») ; il n'y a pas
+de suppression de profil en 0.3.
 
 Chaque payload d'exercice, contenu, phrase ou groupe contient un identifiant
 entier unique par type dans l'état de banque considéré, ainsi que son état
@@ -186,8 +187,8 @@ les contenus d'exercices y font référence par SHA-256. Dans un champ HTML, la
 référence est écrite dans `src` ou `poster` sous la forme `psitta://media/<sha256>` ;
 le résolveur remplace cette URI par le chemin local à l'affichage. Les HTML et
 les changements `add media` sont tous inclus dans le commit racine assemblé
-après l'installation du corpus 0.3. Les paramètres sont une entité clé-valeur
-par changement :
+après l'installation du corpus 0.3. Un profil de session et la liste des
+profils ont chacun leur changement :
 
 ```json
 {
@@ -200,9 +201,20 @@ par changement :
 
 ```json
 {
-  "profile": "default",
-  "key": "new_words_per_day",
-  "value": 10
+  "profile_id": "custom",
+  "title": "Custom",
+  "values": {
+    "new_counts": {"character": 7, "word": 3, "sentence": 0},
+    "max_review_count": -1,
+    "hidden_exercise_types": []
+  }
+}
+```
+
+```json
+{
+  "profile_ids": ["kana_learning", "first_sentences", "advanced_learning", "custom"],
+  "active_profile_id": "kana_learning"
 }
 ```
 
@@ -336,6 +348,9 @@ banque peut avancer après la session. `bank_commit_uid` référence
 `bank_commit(uid)`, et `learning_bank_id` référence l'installation locale. Ces
 deux FKs garantissent uniquement que la banque installée et le commit existent,
 pas que le commit appartient à sa lignée ; cette vérification est applicative.
+En 0.3, une session reste valide tant que son commit appartient à la lignée de
+la tête : seuls les profils changent après la racine, donc ses exercices restent
+actifs quand un réglage crée ou modifie le brouillon.
 La suppression d'une installation supprime ses résultats et sessions en cours
 par cascade. Un commit ne peut être supprimé que s'il n'est référencé ni comme
 parent, ni par un pointeur de banque, ni par un résultat de session. Ses
@@ -367,11 +382,34 @@ même.
 
 ## Paramètres
 
-`app_setting(key, value)` reste le stockage des paramètres globaux de
-l'application, par exemple le thème et les statistiques globales. Les
-paramètres propres à une banque sont des entités `setting` dans `bank_change`.
-Chaque paramètre de banque est identifié par `(profile, key)` ; sa valeur dans le JSON est typée (nombre, booléen ou chaîne), contrairement à la représentation textuelle des anciens paramètres SQL. Les clés absentes sont résolues par les valeurs par défaut du code Dart. En 0.3, il n'y a qu'un profil `default` ; le bouton de réinitialisation retire
-les changements de ce profil dans le commit brouillon.
+`app_setting(key, value)` stocke les paramètres globaux de l'application : le
+thème (`appearance.theme`), l'heure de début de la journée d'apprentissage
+(`learning.day_start`, `"HH:MM"`, 04:00 par défaut, appliquée à la série et aux
+statistiques du jour) et l'état de la série quotidienne.
+
+Les paramètres d'une banque sont des profils de session, stockés comme
+changements de banque :
+
+- une entité `session profile` par profil, identifiée par `profile_id`, stable
+  dans la banque. Le titre est affiché et ne sert pas d'identité. `values`
+  contient les nouveaux exercices par type, le maximum de révisions (-1 : sans
+  limite, au plus 999 999) et les types d'exercice dont les sessions sont
+  masquées. Une valeur absente prend la valeur par défaut du code, qui est celle
+  du profil « Kana learning » ; l'application écrit toujours toutes les valeurs ;
+- une entité unique `session profile list`, qui donne l'ordre d'affichage
+  (`profile_ids`) et le profil actif (`active_profile_id`). Les identifiants
+  sont distincts, le profil actif fait partie de la liste, et chaque identifiant
+  doit désigner un profil existant à la fin de chaque commit.
+
+La banque officielle fournit quatre profils : `kana_learning`,
+`first_sentences`, `advanced_learning` et `custom`. En 0.3, seul `custom` est
+modifiable ; c'est une règle de l'application, pas une donnée du profil.
+
+La première modification (choix du profil ou valeur de `custom`) crée un commit
+enfant non figé de la tête et y déplace la tête. Les modifications suivantes
+remplacent le changement de la même entité dans ce brouillon. La restauration de
+`custom` supprime son changement du brouillon ; le profil actif est conservé. Le
+brouillon n'est jamais supprimé, car des sessions peuvent le référencer.
 
 ## Tables 0.2 supprimées
 
@@ -401,14 +439,18 @@ livré. En une seule transaction, elle :
 3. installe le corpus 0.3 comme commit racine figé, avec le catalogue média et
    une progression neuve pour chaque exercice ;
 4. rattache les états FSRS, la progression par phrase, l'historique (mêmes
-   identifiants), les résultats de session et les sessions à reprendre.
+   identifiants), les résultats de session et les sessions à reprendre ;
+5. reporte les réglages de session 0.1/0.2 dans le profil `custom` d'un
+   brouillon et l'active. Les valeurs jamais enregistrées prennent les valeurs
+   par défaut de la 0.2 (4 mots, 3 phrases, 5 kana, révisions sans limite), afin
+   que les sessions restent identiques après la mise à jour. Les clés
+   `sessions.*` sont ensuite retirées de `app_setting`.
 
 Un type d'exercice absent de l'ancienne base (les kana pour un utilisateur
 passé directement de 0.1 à 0.3) démarre avec une progression neuve. Tout autre
 écart (effectif ou HTML différent) lève une erreur : la transaction est annulée,
 les tables `legacy_*` restent intactes et la migration est retentée au prochain
-lancement. Les préférences et statistiques quotidiennes restent dans
-`app_setting`.
+lancement. Le thème et la série quotidienne restent dans `app_setting`.
 
 Une sauvegarde de schéma antérieur passe par les mêmes migrations et par
 `ReleaseContentMigration` dans sa copie temporaire, avant d'être comparée à la
@@ -422,7 +464,7 @@ contient déjà le corpus 0.3 et son commit racine.
 - `add exercise` contient `priority_order` (entier non unique). Pour le corpus officiel, il suit l'ordre source des exercices.
 - `add media` contient au minimum `sha256`, `filename`, `mime_type`, `size`. Le nom est une métadonnée éditoriale et non une identité physique.
 - Les références HTML de médias utilisent `psitta://media/<sha256>` et sont résolues localement.
-- `add setting` et `update setting` contiennent `profile`, `key`, `value` (JSON typé). La 0.3 n'utilise que `default`.
+- `add/update session profile` contient `profile_id`, `title` et `values` ; `add/update session profile list` contient `profile_ids` et `active_profile_id`.
 - Les métadonnées additionnelles de licence et les dépendances pédagogiques sont reportées à une évolution du format ; elles ne font pas partie de la 0.3.
 - Les mises à jour futures conservent la progression lorsque l'identité de l'exercice est préservée ; un exercice supprimé puis recréé reçoit une nouvelle progression, même si son identifiant numérique est réutilisé. Les commits téléchargés peuvent rester inactifs.
 
@@ -430,9 +472,8 @@ contient déjà le corpus 0.3 et son commit racine.
 
 `ReleaseBankRoot.fromCorpus` construit le commit racine directement depuis les
 fichiers JSONL livrés, sans passer par la base. Il ajoute les langues
-(`source_language`, `target_language`), le nom, la description et les valeurs
-par défaut du profil `default`, dont les clés sont triées avant attribution des
-identifiants de changements. Il ne lit ni `app_setting` ni la progression.
+(`source_language`, `target_language`), le nom, la description, puis les quatre
+profils de session et leur liste, dans cet ordre. Il ne lit ni `app_setting` ni la progression.
 
 Les identifiants d'entités suivent l'ordre source (mots, puis groupes de
 phrases, puis kana). L'UID du commit est le SHA-256 des changements ordonnés :

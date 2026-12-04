@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:psitta/domain/srs/grade.dart';
+import 'package:psitta/ui/theme/app_theme.dart';
 
 /// Displays one side of the current exercise and its available actions.
 class LearningContent extends StatelessWidget {
@@ -134,7 +135,9 @@ class LearningContent extends StatelessWidget {
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
           mainAxisExtent: 68,
-          children: [for (final grade in allowedGrades) _buildGradeButton(grade)],
+          children: [
+            for (final grade in allowedGrades) _buildGradeButton(context, grade),
+          ],
         );
       },
     );
@@ -178,15 +181,10 @@ class LearningContent extends StatelessWidget {
     );
   }
 
-  Widget _buildGradeButton(Grade grade) {
-    // Grade colours remain the same in light, dark and Psitta themes.
-    final background = switch (grade) {
-      Grade.again => const Color(0xFFC62828),
-      Grade.hard => const Color(0xFFFFD54F),
-      Grade.good => const Color(0xFF2E7D32),
-      Grade.easy => const Color(0xFF1565C0),
-    };
-    final foreground = grade == Grade.hard ? const Color(0xFF212121) : Colors.white;
+  Widget _buildGradeButton(BuildContext context, Grade grade) {
+    final colors = Theme.of(context).extension<GradeColors>() ?? GradeColors.light;
+    final background = colors.background(grade);
+    final foreground = colors.foreground(grade);
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         backgroundColor: background,
@@ -195,7 +193,7 @@ class LearningContent extends StatelessWidget {
         disabledForegroundColor: foreground.withAlpha(153),
         overlayColor: foreground,
         surfaceTintColor: Colors.transparent,
-        side: BorderSide.none,
+        side: BorderSide(color: foreground.withAlpha(60)),
       ),
       onPressed: interactionEnabled ? () => onGradeSelected(grade) : null,
       child: Padding(

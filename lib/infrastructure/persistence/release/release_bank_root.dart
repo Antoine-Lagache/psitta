@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/learning_bank/bank_change.dart';
 import 'package:psitta/domain/learning_bank/bank_commit.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
 
 /// The official frozen root commit built from the packaged v0.3 corpus.
@@ -12,15 +13,39 @@ import 'package:psitta/infrastructure/persistence/release/release_content_import
 /// changes and the same commit UID from the same corpus. Entity IDs are
 /// assigned in source order (words, then sentence groups, then characters),
 /// which preserves the pedagogical order used since 0.1. The UID hashes the
-/// ordered changes, including metadata, default settings and media references.
+/// ordered changes, including metadata, session profiles and media references.
 final class ReleaseBankRoot {
-  static const defaultSettings = <String, Object>{
-    'sessions.characters.enabled': true,
-    'sessions.characters.new_count': 5,
-    'sessions.reviews.max_count.v2': -1,
-    'sessions.sentences.new_count': 3,
-    'sessions.words.new_count': 4,
-  };
+  /// Session profiles in display order; the first one is initially active.
+  static final sessionProfiles = List<SessionProfile>.unmodifiable([
+    _profile('kana_learning', 'Kana learning', character: 7, word: 3, sentence: 0),
+    _profile('first_sentences', 'First sentences', character: 0, word: 8, sentence: 2),
+    _profile(
+      'advanced_learning',
+      'Advanced learning',
+      character: 0,
+      word: 6,
+      sentence: 4,
+    ),
+    const SessionProfile(
+      id: SessionProfile.customId,
+      title: 'Custom',
+      values: SessionProfileValues.defaults,
+    ),
+  ]);
+
+  static SessionProfile _profile(
+    String id,
+    String title, {
+    required int character,
+    required int word,
+    required int sentence,
+  }) => SessionProfile(
+    id: id,
+    title: title,
+    values: SessionProfileValues.defaults.copyWith(
+      newCounts: {'character': character, 'word': word, 'sentence': sentence},
+    ),
+  );
 
   final BankCommit commit;
   final List<BankChange> changes;
@@ -62,12 +87,15 @@ final class ReleaseBankRoot {
       'name': 'Japanese',
       'description': 'Japanese vocabulary, sentences and kana.',
     }),
-    for (final key in defaultSettings.keys.toList()..sort())
-      _Draft('add setting', {
-        'profile': 'default',
-        'key': key,
-        'value': defaultSettings[key],
-      }),
+    for (final profile in sessionProfiles)
+      _Draft('add session profile', profile.toPayload()),
+    _Draft(
+      'add session profile list',
+      SessionProfileList(
+        profileIds: [for (final profile in sessionProfiles) profile.id],
+        activeProfileId: sessionProfiles.first.id,
+      ).toPayload(),
+    ),
   ];
 
   /// Emits referenced entities before those pointing to them, each kind in
