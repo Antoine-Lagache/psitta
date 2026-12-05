@@ -20,6 +20,9 @@ void main() {
       '1,297',
       'GENERAL DICTIONARY LICENCE',
       'Section 3',
+      '古山キリヲ',
+      'Aivis Common Model License (ACML) 1.0',
+      'このライセンスはすべて日本語で提供され',
     ]) {
       expect(text, contains(credit));
     }

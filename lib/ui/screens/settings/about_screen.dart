@@ -76,7 +76,8 @@ class AboutScreen extends StatelessWidget {
         const SizedBox(height: 16),
         const Text(
           'Learning content from JMdict / EDRDG, Tatoeba contributors, and '
-          'OpenJLPT, including Jonathan Waller\'s JLPT lists.',
+          'OpenJLPT, including Jonathan Waller\'s JLPT lists. Japanese audio '
+          'generated with the AivisSpeech voice 阿井田 茂 by 古山キリヲ.',
           textAlign: TextAlign.center,
         ),
       ],
