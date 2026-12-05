@@ -31,8 +31,8 @@ flutter test [path]
 ## Database & migrations
 
 - Migrations implement `DatabaseMigration`, are registered in `migration_registry.dart`, and run
-  atomically with `PRAGMA user_version`. Never edit a released migration (v1, v2); add a new version.
-  The migration of the unreleased version (v3 until 0.3 ships) may still be edited in place.
+  atomically with `PRAGMA user_version`. Never edit a released migration (v1, v2, v3); add a new
+  version. Only the migration of a version not yet released may be edited in place.
 - v3 produces exactly the 0.3 schema; 0.2 learner data waits under `legacy_*` tables until
   `ReleaseContentMigration` attaches it to the bank and drops them (one transaction).
 - `docs/architecture/database_schema_v0.3.sql` is executed by tests (`createTarget()`); changing it
