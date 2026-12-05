@@ -35,7 +35,7 @@ void main() {
     await tester.tap(find.text('Daily recommendation'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('one Words session and one Sentences session each day'),
+      find.textContaining('try to complete one Words session and one Sentences session'),
       findsOneWidget,
     );
     await tester.tap(find.text('Close'));

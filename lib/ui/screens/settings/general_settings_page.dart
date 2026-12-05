@@ -7,7 +7,6 @@ import 'package:psitta/application/controllers/progress_controller.dart'
     show ProgressController;
 import 'package:psitta/application/controllers/settings_controller.dart';
 import 'package:psitta/domain/time/day_start.dart';
-import 'package:psitta/ui/screens/settings/about_screen.dart';
 import 'package:psitta/ui/screens/settings/settings_controls.dart';
 import 'package:psitta/ui/theme/app_theme.dart';
 
@@ -63,16 +62,6 @@ class _GeneralSettingsPageState extends State<GeneralSettingsPage> {
         _buildAppearanceSection(context),
         _buildLearningDaySection(context),
         _buildDataSection(context),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('About Psitta'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
-          ),
-        ),
       ],
     );
   }

@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:psitta/application/controllers/progress_controller.dart'
     show ProgressController;
 import 'package:psitta/application/controllers/settings_controller.dart';
+import 'package:psitta/ui/screens/settings/about_screen.dart';
 import 'package:psitta/ui/screens/settings/bank_settings_page.dart';
 import 'package:psitta/ui/screens/settings/general_settings_page.dart';
 import 'package:psitta/ui/theme/app_theme.dart';
 
 /// Settings in two pages: global application settings and the bank's
-/// session settings.
+/// session settings. The About button stays beside the tabs on both pages.
 class SettingsScreen extends StatefulWidget {
   final SettingsController? settingsController;
   final ProgressController? progressController;
@@ -48,10 +49,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: const TabBar(
-                    tabs: [
-                      _PageTab(icon: Icons.settings_outlined, label: 'General'),
-                      _PageTab(icon: Icons.school_outlined, label: 'Sessions'),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: TabBar(
+                          tabs: [
+                            _PageTab(icon: Icons.settings_outlined, label: 'General'),
+                            _PageTab(icon: Icons.school_outlined, label: 'Sessions'),
+                          ],
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: _AboutButton(),
+                      ),
                     ],
                   ),
                 ),
@@ -89,6 +100,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+/// Opens [AboutScreen]; only its icon is shown when the screen is narrow,
+/// so the tabs keep room for their labels.
+class _AboutButton extends StatelessWidget {
+  static const _labelMinWidth = 480.0;
+
+  const _AboutButton();
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
+    if (MediaQuery.sizeOf(context).width < _labelMinWidth) {
+      return IconButton(
+        onPressed: open,
+        tooltip: 'About Psitta',
+        icon: const Icon(Icons.info_outline),
+      );
+    }
+    return TextButton.icon(
+      onPressed: open,
+      icon: const Icon(Icons.info_outline),
+      label: const Text('About'),
+    );
+  }
+}
+
 /// A tab with its icon beside the label, so the bar stays low.
 class _PageTab extends StatelessWidget {
   final IconData icon;
@@ -102,7 +140,11 @@ class _PageTab extends StatelessWidget {
       height: 52,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [Icon(icon, size: 20), const SizedBox(width: 8), Text(label)],
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
       ),
     );
   }

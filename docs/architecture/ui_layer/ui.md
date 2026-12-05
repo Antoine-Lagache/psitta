@@ -53,6 +53,8 @@ maximum width of 720 logical pixels; About uses 600.
 `HomeScreen` requests `SessionOverview` values when it is created. It displays
 one card per `SessionType` that the active session profile shows (a hidden type
 stays visible while one of its sessions is in progress), including the new count, review count, and one
+contextual action. When the profile hides every session type, Home shows a
+message pointing to Settings → Sessions instead of the cards. Each card has one
 contextual action:
 
 - `Start new session` when no resumable session exists;
@@ -126,7 +128,7 @@ review limit, then each session type (enabled on Home, new exercises per
 session). Preset profiles only display their values; the Custom profile edits
 them and can be restored to the bank's values. Restoring
 an older backup migrates it, learning content included, before replacing the
-active database. The last entry of General opens `AboutScreen`,
+active database. An About button beside the tabs opens `AboutScreen`,
 which presents application information and opens `https://psitta.net` and the
 GitHub repository in an external application. Link failures are caught and
 shown in a dialog whose message, URI, and caught exception are selectable.

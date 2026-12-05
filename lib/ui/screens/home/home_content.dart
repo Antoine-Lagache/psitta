@@ -38,7 +38,10 @@ class HomeContent extends StatelessWidget {
           children: [
             ..._buildHeader(context),
             const SizedBox(height: 28),
-            ..._buildSessionCards(),
+            if (overviews.isEmpty)
+              _buildNoSessionMessage(context)
+            else
+              ..._buildSessionCards(),
           ],
         ),
       ),
@@ -59,9 +62,30 @@ class HomeContent extends StatelessWidget {
         label: 'Daily recommendation',
         title: 'A balanced daily routine',
         message:
-            'Try to complete one Words session and one Sentences session each day. Words build vocabulary through individual items; Sentences help you recognize vocabulary in context. Sessions can include due reviews and new exercises, depending on what is available. You can pause a session and resume it later. This is a flexible guideline, not a daily requirement.',
+            'Each day, try to complete one Words session and one Sentences session.\n\n'
+            'Words teaches vocabulary one word at a time. Sentences shows the same '
+            'words in context.\n\n'
+            'New to Japanese? Start with Kana sessions to learn to read.\n\n'
+            'A session mixes due reviews and new exercises. You can pause it and '
+            'resume it later.\n\n'
+            'This is only a guideline: missing a day is fine.',
       ),
     ];
+  }
+
+  /// Shown when the session profile disables every session type.
+  Widget _buildNoSessionMessage(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Text(
+          'No session type is enabled. To start learning, open Settings → '
+          'Sessions and enable at least one session type.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      ),
+    );
   }
 
   List<Widget> _buildSessionCards() {
