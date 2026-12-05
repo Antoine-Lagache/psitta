@@ -388,6 +388,59 @@ void main() {
       );
       expect(await active.countRows('exercise_history'), 2);
       expect(await active.countRows('learning_bank'), 1);
+      // The unfinished session, sentence progress and settings come back too.
+      expect(
+        (await restored.getAll(
+          'SELECT id FROM session_result WHERE end_at IS NULL',
+        )).map((row) => row['id']),
+        [7],
+      );
+      expect(await active.countRows('active_session_exercise'), 1);
+      expect(
+        (await restored.get(
+          'SELECT SUM(shown_count) AS n FROM sentence_instance_progress',
+        ))['n'],
+        4,
+      );
+      final profiles = await SessionProfileRepository(restored).getProfiles();
+      expect(profiles.activeProfileId, SessionProfile.customId);
+      expect(profiles.active.values.newCounts['word'], 9);
+      expect(profiles.active.values.hiddenExerciseTypes, {'character'});
+    } finally {
+      await active.dispose();
+    }
+  });
+
+  test('restoring a 0.1 database file migrates it through every version', () async {
+    await db.close();
+    await directory.delete(recursive: true);
+    (directory, db) = await _openCopy('v1');
+    await db.execute(
+      "INSERT INTO exercise_history (id, exercise_id, grade, answered_at, status) "
+      "VALUES (1, 3, 4, '2026-10-25T08:00:00.000Z', 2)",
+    );
+    final backupFile = '${directory.path}/backup.db';
+    await db.writeLock((tx) => tx.execute('VACUUM INTO ?', [backupFile]));
+
+    final active = await PersistenceTestDatabase.create();
+    try {
+      expect(await _migration(active.database).migrateIfNeeded(), isTrue);
+      final repository = DatabaseBackupRepository(
+        active.database,
+        migrationRunner: createMigrationRunner(),
+        prepareContent: (backup) => _migration(backup).migrateIfNeeded(),
+      );
+      final bytes = await File(backupFile).readAsBytes();
+      expect(await repository.inspectDatabaseBackup(bytes), 1);
+      await repository.restoreDatabaseBackup(bytes, allowMigration: true);
+
+      final restored = active.database;
+      expect(await _legacyTables(restored), isEmpty);
+      expect(await restored.getAll('PRAGMA foreign_key_check'), isEmpty);
+      expect(await active.countRows('srs_state'), 2986);
+      final answer = await restored.get('SELECT * FROM exercise_history');
+      expect(answer['exercise_progress_id'], await _progressOf(restored, 3));
+      expect(answer['grade'], 3);
     } finally {
       await active.dispose();
     }

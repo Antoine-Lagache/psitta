@@ -1,0 +1,3 @@
+# Migration and bundled-database tests decode the whole packaged corpus. Under a
+# full parallel run they can exceed the default 30-second timeout.
+timeout: 3x
