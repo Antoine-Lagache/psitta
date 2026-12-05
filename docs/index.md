@@ -54,7 +54,8 @@ and SRS rules needed by a developer entering the project.
 - [Downloads](https://github.com/Antoine-Lagache/psitta/releases) — published installers and archives.
 - [Native builds](releases/builds.md) — platform workflows, archives and signing limits.
 - [Android signing](releases/android_signing.md) — private key setup and release drafts.
-- [v0.1.0 release notes](releases/release_notes_v0.1.0.md) — notes used for the GitHub release.
+- Release notes used for the GitHub releases: [v0.3.0](releases/release_notes_v0.3.0.md),
+  [v0.2.0](releases/release_notes_v0.2.0.md), [v0.1.0](releases/release_notes_v0.1.0.md).
 
 ## Maintenance
 

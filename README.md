@@ -3,7 +3,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart)](https://dart.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.2.0-blue)](https://github.com/Antoine-Lagache/psitta/releases/tag/v0.2.0)
+[![Release](https://img.shields.io/badge/Release-v0.3.0-blue)](https://github.com/Antoine-Lagache/psitta/releases/tag/v0.3.0)
 
 **Psitta** is an open-source language learning application built with Flutter.
 It combines vocabulary study and sentence practice with a custom spaced
@@ -15,7 +15,7 @@ application. Its learning engine has an explicitly documented mathematical model
 with separate layers for the interface, application workflows, learning rules,
 and persistence, so each part can evolve independently.
 
-The current release focuses on **Japanese**, with vocabulary, sentence and kana-writing exercises. It includes **1,297 words, 1,380 sentence groups (3,452 sentences)**, with furigana and English meanings and translations.
+The current release focuses on **Japanese**, with vocabulary, sentence and kana-writing exercises. It includes **1,297 words, 1,380 sentence groups (3,452 sentences) and 309 kana exercises**, with furigana, English meanings and translations, and Japanese audio.
 
 Psitta is actively developed. Future updates will bring improvements and new
 features. Follow the [release notes](https://psitta.net/release-notes.html) for
@@ -32,16 +32,21 @@ changes as they become available.
 ## Current features
 
 - Separate word, sentence and kana sessions, with answer grading and review intervals.
-- Pre-generated Japanese audio for every word and sentence, played from the app.
+- Pre-generated Japanese audio for every word, sentence and kana exercise, played offline.
 - Related sentences share a group-level schedule and individual exposure state.
 - Pause/resume and local persistence of answers and learning progress.
 - Today's and all-time activity statistics, progress by exercise type and a daily streak.
-- Settings for the theme, session limits and kana sessions, plus a full progress
-  reset and a local database backup and restore.
+- Session profiles (Kana learning, First sentences, Advanced learning and an
+  editable Custom profile) that set new exercises per session, the review limit
+  and which session types are shown.
+- Settings for the theme and the learning day start, plus a full progress reset
+  and a local database backup and restore. Backups from older versions are
+  migrated when restored.
 - Bundled Japanese fonts, source links and offline license notices.
 
-The default session introduces at most four words or three sentence groups,
-plus due reviews. This is a per-session limit, not an enforced daily quota.
+New installations start with the Kana learning profile: each session
+introduces at most seven kana and three words, plus due reviews. These are
+per-session limits, not an enforced daily quota.
 
 Reviews become available at their scheduled time, rather than being grouped
 into a daily batch. A new session in the evening can therefore include reviews
@@ -59,8 +64,8 @@ not implemented.
 
 ## Download
 
-**[Download Psitta v0.2.0](https://github.com/Antoine-Lagache/psitta/releases/tag/v0.2.0)**,
-published on 25 October 2026. Downloads are public and do not require a GitHub account.
+**[Download Psitta v0.3.0](https://github.com/Antoine-Lagache/psitta/releases/tag/v0.3.0)**.
+Downloads are public and do not require a GitHub account.
 
 | Platform | Download and installation |
 |---|---|
@@ -72,14 +77,15 @@ Windows binaries are unsigned and may trigger SmartScreen or antivirus alerts.
 Android releases use the permanent Psitta signing key. Updates must have a
 compatible signature; old development installations may use a different key.
 Do not uninstall an old installation with valuable progress without a verified backup.
-Updates are installed manually; no automatic updater or in-app backup is available.
+Updates are installed manually; there is no automatic updater. Make a backup in
+Settings before updating: after the update, older versions cannot open the database.
 
 See the [release history](https://psitta.net/release-notes.html) for features and
 limitations, and the release's `SHA256SUMS.txt` for file checksums.
 
 ## Platforms and release status
 
-Published release: **v0.2.0**. Version in source: **0.2.0+4**.
+Published release: **v0.3.0**. Version in source: **0.3.0+5**.
 
 | Platform | Current status |
 |---|---|

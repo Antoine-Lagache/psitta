@@ -7,7 +7,7 @@ The workflow pins Flutter 3.47.2 and resolves packages with `--enforce-lockfile`
 The current lockfile requires Dart >=3.12 and Flutter >=3.44, even though the
 package's own declared Dart lower bound is 3.9.
 
-Published v0.1.0 downloads are available in [GitHub Releases](https://github.com/Antoine-Lagache/psitta/releases/tag/v0.1.0).
+Published downloads are available in [GitHub Releases](https://github.com/Antoine-Lagache/psitta/releases).
 Actions artifacts are temporary candidates, not the primary user download channel.
 
 ## Outputs
