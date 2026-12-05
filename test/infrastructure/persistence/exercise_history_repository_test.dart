@@ -1,48 +1,52 @@
+import 'package:psitta/domain/history/exercise_history_entry.dart';
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/exercise/exercise_status.dart';
 import 'package:psitta/domain/srs/grade.dart';
-import 'package:psitta/infrastructure/persistence/dao/exercise_history_dao.dart';
-import 'package:psitta/infrastructure/persistence/models/exercise_history/exercise_history_persistence.dart';
+import 'package:psitta/infrastructure/persistence/dao/bank_exercise_history_dao.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
-import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
-import 'package:psitta/utils/conversion/time_conversion.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import 'support/persistence_test_database.dart';
+import 'support/bank_fixture.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
-  late ExerciseHistoryDao historyDao;
+  late BankExerciseHistoryDao historyDao;
   late ExerciseHistoryRepository repository;
-  late ExerciseRepository exerciseRepository;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
-    historyDao = ExerciseHistoryDao(database);
+    bank = BankFixture(database);
+    await bank.initialize();
+    historyDao = BankExerciseHistoryDao();
     repository = ExerciseHistoryRepository(database);
-    exerciseRepository = ExerciseRepository(database);
   });
 
   tearDown(() => testDatabase.dispose());
 
-  Future<int> createWordExercise() async {
-    return exerciseRepository.createWordExercise(await testDatabase.insertContent());
-  }
+  Future<ExerciseProgressId> createWordExercise() => bank.addExercise('word');
 
   Future<void> insertHistory({
-    required int exerciseId,
+    required ExerciseProgressId exerciseId,
     required Grade grade,
     required DateTime answeredAt,
     required ExerciseStatus status,
   }) async {
-    await historyDao.insert(
-      ExerciseHistoryPersistence(
-        exerciseId: exerciseId,
-        grade: grade.toInt(),
-        answeredAt: toIsoUtc(answeredAt)!,
-        status: status.code,
+    await database.writeTransaction(
+      (tx) => historyDao.insert(
+        tx,
+        ExerciseHistoryEntry(
+          id: null,
+          exerciseId: exerciseId,
+          grade: grade,
+          answeredAt: answeredAt,
+          status: status,
+          sentenceId: null,
+        ),
       ),
     );
   }
@@ -92,7 +96,7 @@ void main() {
       expect(entries.first.grade, Grade.good);
       expect(entries.first.status, ExerciseStatus.learning);
       expect(entries.first.answeredAt.toUtc(), middle);
-      expect(entries.first.sentenceInstanceId, isNull);
+      expect(entries.first.sentenceId, isNull);
       expect(entries.last.grade, Grade.again);
       expect(entries.last.answeredAt.toUtc(), start);
     });

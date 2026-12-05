@@ -24,8 +24,12 @@ and SRS rules needed by a developer entering the project.
     exercises.
 - [Persistence](architecture/persistence_layer/persistence.md) — repositories,
   DAOs, mappers, and transaction boundaries.
-  - [Database](architecture/persistence_layer/database.md) — database lifecycle
-    and version 1 schema.
+  - [Database](architecture/persistence_layer/database.md) — database lifecycle,
+    schema areas, and migrations.
+  - [Database schema 0.3](architecture/database_schema_v0.3.md) — bank history,
+    media catalog, user progress, session references, and the content migration.
+    - [SQL DDL](architecture/database_schema_v0.3.sql) — the tables created by
+      migration v3 (a test compares them).
   - [Repositories](architecture/persistence_layer/repositories.md) — the APIs
     exposed to the application layer.
 
@@ -50,7 +54,8 @@ and SRS rules needed by a developer entering the project.
 - [Downloads](https://github.com/Antoine-Lagache/psitta/releases) — published installers and archives.
 - [Native builds](releases/builds.md) — platform workflows, archives and signing limits.
 - [Android signing](releases/android_signing.md) — private key setup and release drafts.
-- [v0.1.0 release notes](releases/release_notes_v0.1.0.md) — notes used for the GitHub release.
+- Release notes used for the GitHub releases: [v0.3.0](releases/release_notes_v0.3.0.md),
+  [v0.2.0](releases/release_notes_v0.2.0.md), [v0.1.0](releases/release_notes_v0.1.0.md).
 
 ## Maintenance
 

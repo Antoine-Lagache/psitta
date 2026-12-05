@@ -14,7 +14,12 @@ void registerContentLicenses() {
 
 /// Shares one notice and one copy of the common license across corpus sources.
 Stream<LicenseEntry> loadContentLicenses(AssetBundle bundle) async* {
-  const files = ['CONTENT_NOTICES.txt', 'CC-BY-SA-4.0.txt', 'EDRDG_LICENCE.txt'];
+  const files = [
+    'CONTENT_NOTICES.txt',
+    'CC-BY-SA-4.0.txt',
+    'EDRDG_LICENCE.txt',
+    'AIVIS_ACML_1.0.txt',
+  ];
   final texts = await Future.wait(
     files.map((file) => bundle.loadString('assets/legal/$file')),
   );

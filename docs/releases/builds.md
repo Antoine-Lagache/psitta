@@ -1,13 +1,13 @@
 # Native application builds
 
 The `Build applications` GitHub Actions workflow builds candidates on
-`main` and `chatGPT/develop` when started manually; pushes do not trigger app builds.
+`main` and `develop` when started manually; pushes do not trigger app builds.
 It does not create a GitHub Release or merge branches.
 The workflow pins Flutter 3.47.2 and resolves packages with `--enforce-lockfile`.
 The current lockfile requires Dart >=3.12 and Flutter >=3.44, even though the
 package's own declared Dart lower bound is 3.9.
 
-Published v0.1.0 downloads are available in [GitHub Releases](https://github.com/Antoine-Lagache/psitta/releases/tag/v0.1.0).
+Published downloads are available in [GitHub Releases](https://github.com/Antoine-Lagache/psitta/releases).
 Actions artifacts are temporary candidates, not the primary user download channel.
 
 ## Outputs
@@ -29,7 +29,7 @@ be inspected using `lipo -info Psitta.app/Contents/MacOS/Psitta` on a Mac.
 ## Running the workflow
 
 Select **Actions → Build applications → Run workflow → main** for a release
-candidate, or choose `chatGPT/develop` for development builds. The workflow is
+candidate, or choose `develop` for development builds. The workflow is
 manual-only so routine pushes and website updates do not start application builds.
 The five jobs run independently; one failure does not cancel the others.
 Download artifacts from the completed run. They expire after 30 days; they are

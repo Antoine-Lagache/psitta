@@ -62,9 +62,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   Future<_StatisticsData> _loadStatistics() async {
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final tomorrowStart = todayStart.add(const Duration(days: 1));
+    final today = await widget.statisticController.getTodayRange();
 
     // These are independent read transactions. A strict shared snapshot would
     // require one repository operation backed by a single read transaction.
@@ -72,12 +70,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       widget.statisticController.getSessionStatistics(),
       widget.statisticController.getExerciseStatistics(),
       widget.statisticController.getSessionStatistics(
-        startDate: todayStart.toUtc(),
-        endDate: tomorrowStart.toUtc(),
+        startDate: today.start,
+        endDate: today.end,
       ),
       widget.statisticController.getExerciseStatistics(
-        startDate: todayStart.toUtc(),
-        endDate: tomorrowStart.toUtc(),
+        startDate: today.start,
+        endDate: today.end,
       ),
       widget.statisticController.getExerciseProgressCounts(),
       widget.statisticController.getDailyStreakStatus(),

@@ -1,8 +1,9 @@
+import 'package:psitta/utils/media_reference.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:psitta/application/controllers/content_controller.dart';
 
-/// Rewrites internal `media://` references to local file URIs in HTML.
+/// Rewrites internal `psitta://media/` references to local file URIs in HTML.
 class MediaResolver {
   final ContentController _contentController;
 
@@ -25,20 +26,9 @@ class MediaResolver {
   }
 
   Future<void> _resolveAttribute(Element element, String attribute) async {
-    final value = element.attributes[attribute];
-
-    if (value == null || !value.startsWith('media://')) {
-      return;
-    }
-
-    final sha256 = value.substring('media://'.length);
-
-    final media = await _contentController.getMediaBySHA256(sha256);
-
-    if (media == null) {
-      throw StateError('Media not found: $sha256');
-    }
-
-    element.attributes[attribute] = Uri.file(media.path).toString();
+    final sha256 = mediaHashFromUri(element.attributes[attribute]);
+    if (sha256 == null) return;
+    final file = await _contentController.getMediaFile(sha256);
+    element.attributes[attribute] = Uri.file(file.path).toString();
   }
 }

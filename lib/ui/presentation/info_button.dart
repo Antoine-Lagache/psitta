@@ -19,6 +19,8 @@ class InfoButton extends StatelessWidget {
       onPressed: () => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
+          // Long messages scroll instead of overflowing on small screens.
+          scrollable: true,
           title: Text(title),
           content: Text(message),
           actions: [

@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'dart:math';
 
 import 'package:psitta/application/controllers/content_controller.dart';
@@ -11,6 +12,8 @@ import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/domain/srs/srs_config.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 
 /// Coordinates the application use cases for starting and running a session.
 class SessionController {
@@ -43,9 +46,12 @@ class SessionController {
 
   bool _operationInProgress = false;
 
+  final LearningBankRepository _learningBankRepository;
   final SessionRepository _sessionRepository;
   final ExerciseRepository _exerciseRepository;
   final DailyStreakController? _dailyStreakController;
+  final SessionProfileRepository? _profileRepository;
+  final AppSettingRepository? _appSettingRepository;
   final ContentController _contentController;
   final DateTime Function() _now;
   final Duration Function() _elapsedNow;
@@ -54,37 +60,51 @@ class SessionController {
   SRSConfig get config => _config;
 
   SessionController({
+    required LearningBankRepository learningBankRepository,
     required SessionRepository sessionRepository,
     required ExerciseRepository exerciseRepository,
     required ContentController contentController,
     DailyStreakController? dailyStreakController,
+    SessionProfileRepository? profileRepository,
+    AppSettingRepository? appSettingRepository,
     SRSConfig? config,
     DateTime Function()? now,
     Duration Function()? elapsedNow,
-  }) : _sessionRepository = sessionRepository,
+  }) : _learningBankRepository = learningBankRepository,
+       _sessionRepository = sessionRepository,
        _exerciseRepository = exerciseRepository,
        _dailyStreakController = dailyStreakController,
+       _profileRepository = profileRepository,
+       _appSettingRepository = appSettingRepository,
        _contentController = contentController,
        _config = config ?? SRSConfig(),
        _now = now ?? DateTime.now,
        _elapsedNow = elapsedNow ?? _readDefaultMonotonicClock;
 
-  /// Applies session limits selected by the user for future sessions.
-  void updateSessionLimits({
-    required int newWordCount,
-    required int newSentenceCount,
-    required int newCharacterCount,
-    required int reviewCount,
-  }) {
-    if (hasActiveSession) {
-      throw StateError('Session limits cannot change during an active session');
-    }
+  Set<String> _hiddenExerciseTypes = const {};
+
+  /// Reads the bank's active profile. Its limits apply to sessions started
+  /// afterwards; a session in progress keeps the exercises it was given.
+  Future<void> _applyActiveProfile() async {
+    await _applyDayStart();
+    final repository = _profileRepository;
+    if (repository == null) return;
+    final values = (await repository.getProfiles()).active.values;
+    _hiddenExerciseTypes = values.hiddenExerciseTypes;
     _config = _config.copyWith(
-      newCount: newWordCount,
-      newSentenceCount: newSentenceCount,
-      newCharacterCount: newCharacterCount,
-      reviewCount: reviewCount,
+      newCount: values.newCountFor('word'),
+      newSentenceCount: values.newCountFor('sentence'),
+      newCharacterCount: values.newCountFor('character'),
+      reviewCount: values.maxReviewCount,
     );
+  }
+
+  /// Reads the global day start. A started or resumed session uses the value
+  /// read at that moment.
+  Future<void> _applyDayStart() async {
+    final repository = _appSettingRepository;
+    if (repository == null) return;
+    _config = _config.copyWith(dayStart: await repository.getDayStart());
   }
 
   /// Creates, starts, and persists a session from due and new exercises.
@@ -99,18 +119,18 @@ class SessionController {
         return StartSessionResult.activeSessionAlreadyExists;
       }
 
+      await _applyActiveProfile();
+      final bank = await _learningBankRepository.requireSingleBank();
       final exerciseType = _exerciseTypeFor(sessionType);
 
-      final dueExercises = await _exerciseRepository.getDueExercises(
+      final selection = await _exerciseRepository.selectForSession(
+        bank.id,
         _now(),
-        config.reviewCount,
-        exerciseType,
+        reviewCount: config.reviewCount,
+        newCount: _newExerciseLimit(sessionType),
+        type: exerciseType,
       );
-      final newExercises = await _exerciseRepository.getNewExercises(
-        _newExerciseLimit(sessionType),
-        exerciseType,
-      );
-      final exercises = dueExercises + newExercises;
+      final exercises = selection.exercises;
 
       if (exercises.isEmpty) {
         return StartSessionResult.noExerciseAvailable;
@@ -120,6 +140,8 @@ class SessionController {
         exercises: exercises,
         sessionType: sessionType,
         config: config,
+        bankId: bank.id,
+        commitUid: selection.commitUid,
       );
       session.beginSession(_now());
 
@@ -146,6 +168,7 @@ class SessionController {
         return false;
       }
 
+      await _applyDayStart();
       final session = await _sessionRepository.getActiveSession(activeSession, config);
       session.resumeSession(_now());
       _startTimingSegment();
@@ -154,13 +177,19 @@ class SessionController {
     });
   }
 
-  /// Builds the home-screen counts for every supported session type.
+  /// Builds the home-screen counts for every session type that the active
+  /// profile shows. A hidden type remains listed while a session is in progress.
   Future<List<SessionOverview>> getSessionOverviews() async {
+    await _applyActiveProfile();
     final activeSessions = await _sessionRepository.getAllActiveSessionResult();
     final overviews = <SessionOverview>[];
 
     for (final sessionType in SessionType.values) {
       final activeSession = _mostRecentSessionOfType(activeSessions, sessionType);
+      if (activeSession == null &&
+          _hiddenExerciseTypes.contains(_exerciseTypeFor(sessionType))) {
+        continue;
+      }
 
       final overview = activeSession == null
           ? await _buildNewSessionOverview(sessionType)
@@ -206,16 +235,21 @@ class SessionController {
   }
 
   Future<SessionOverview> _buildNewSessionOverview(SessionType sessionType) async {
+    final bank = await _learningBankRepository.requireSingleBank();
     final exerciseType = _exerciseTypeFor(sessionType);
 
     // Never cache a wall-clock value across an unrelated await: read it
     // immediately before the operation whose temporal boundary it defines.
     final now = _now();
     final reviewExerciseCount = await _exerciseRepository.countDueExercises(
+      bank.id,
       now,
       exerciseType,
     );
-    final newExerciseCount = await _exerciseRepository.countNewExercises(exerciseType);
+    final newExerciseCount = await _exerciseRepository.countNewExercises(
+      bank.id,
+      exerciseType,
+    );
 
     return SessionOverview(
       sessionType: sessionType,
@@ -445,6 +479,6 @@ class SessionController {
       return -1;
     }
 
-    return (right.id ?? -1).compareTo(left.id ?? -1);
+    return (right.id?.value ?? -1).compareTo(left.id?.value ?? -1);
   }
 }

@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:psitta/application/startup/content_release_state.dart';
 import 'package:psitta/application/controllers/progress_controller.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/controllers/settings_controller.dart';
@@ -19,7 +16,6 @@ class MainScreen extends StatefulWidget {
   final StatisticController statisticController;
   final SettingsController settingsController;
   final ContentRenderer contentRenderer;
-  final ContentReleaseState contentReleaseState;
   final ValueNotifier<AppThemeVariant>? themeVariant;
 
   const MainScreen({
@@ -28,7 +24,6 @@ class MainScreen extends StatefulWidget {
     required this.statisticController,
     required this.settingsController,
     required this.contentRenderer,
-    required this.contentReleaseState,
     this.themeVariant,
     super.key,
   });
@@ -38,49 +33,9 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  static const _reviewLimitKey = 'sessions.reviews.max_count.v2';
-  static const _legacyReviewLimitKey = 'sessions.reviews.max_count';
-
   final _statisticsRefreshSignal = ValueNotifier(0);
   final _homeRefreshSignal = ValueNotifier(0);
   int _selectedIndex = 0;
-  bool _characterSessionsEnabled = true;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadSettings());
-  }
-
-  Future<void> _loadSettings() async {
-    final savedEnabled = await widget.settingsController.get(
-      'sessions.characters.enabled',
-    );
-    final values = await Future.wait([
-      widget.settingsController.get('sessions.words.new_count'),
-      widget.settingsController.get('sessions.sentences.new_count'),
-      widget.settingsController.get('sessions.characters.new_count'),
-      widget.settingsController.get(_reviewLimitKey),
-      widget.settingsController.get(_legacyReviewLimitKey),
-    ]);
-    var reviewCount = int.tryParse(values[3] ?? '') ?? -1;
-    if (values[3] == null && values[4] != null) {
-      reviewCount = int.tryParse(values[4]!) ?? -1;
-      if (reviewCount == 9999) reviewCount = -1;
-      await widget.settingsController.set(_reviewLimitKey, '$reviewCount');
-    }
-    widget.sessionController.updateSessionLimits(
-      newWordCount: int.tryParse(values[0] ?? '') ?? 4,
-      newSentenceCount: int.tryParse(values[1] ?? '') ?? 3,
-      newCharacterCount: int.tryParse(values[2] ?? '') ?? 5,
-      reviewCount: reviewCount,
-    );
-    if (!mounted) return;
-    setState(() {
-      _characterSessionsEnabled = savedEnabled != 'false';
-      _homeRefreshSignal.value++;
-    });
-  }
 
   @override
   void dispose() {
@@ -105,8 +60,6 @@ class _MainScreenState extends State<MainScreen> {
           key: const ValueKey('home'),
           sessionController: widget.sessionController,
           contentRenderer: widget.contentRenderer,
-          contentReleaseState: widget.contentReleaseState,
-          characterSessionsEnabled: _characterSessionsEnabled,
           refreshSignal: _homeRefreshSignal,
         ),
         StatisticsScreen(
@@ -117,13 +70,10 @@ class _MainScreenState extends State<MainScreen> {
         SettingsScreen(
           key: const ValueKey('settings'),
           settingsController: widget.settingsController,
-          sessionController: widget.sessionController,
           progressController: widget.progressController,
           themeVariant: widget.themeVariant,
-          onCharacterSessionsChanged: (enabled) => setState(() {
-            _characterSessionsEnabled = enabled;
-          }),
-          onSessionLimitsChanged: () => _homeRefreshSignal.value++,
+          onSessionSettingsChanged: () => _homeRefreshSignal.value++,
+          onDayStartChanged: () => _statisticsRefreshSignal.value++,
           onProgressChanged: () {
             _homeRefreshSignal.value++;
             _statisticsRefreshSignal.value++;

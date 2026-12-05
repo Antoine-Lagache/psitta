@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:psitta/domain/srs/grade.dart';
+import 'package:psitta/ui/theme/app_theme.dart';
 
 /// Displays one side of the current exercise and its available actions.
 class LearningContent extends StatelessWidget {
@@ -134,7 +135,9 @@ class LearningContent extends StatelessWidget {
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
           mainAxisExtent: 68,
-          children: [for (final grade in allowedGrades) _buildGradeButton(grade)],
+          children: [
+            for (final grade in allowedGrades) _buildGradeButton(context, grade),
+          ],
         );
       },
     );
@@ -178,8 +181,20 @@ class LearningContent extends StatelessWidget {
     );
   }
 
-  Widget _buildGradeButton(Grade grade) {
+  Widget _buildGradeButton(BuildContext context, Grade grade) {
+    final colors = Theme.of(context).extension<GradeColors>() ?? GradeColors.light;
+    final background = colors.background(grade);
+    final foreground = colors.foreground(grade);
     return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        disabledBackgroundColor: background,
+        disabledForegroundColor: foreground.withAlpha(153),
+        overlayColor: foreground,
+        surfaceTintColor: Colors.transparent,
+        side: BorderSide(color: foreground.withAlpha(60)),
+      ),
       onPressed: interactionEnabled ? () => onGradeSelected(grade) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),

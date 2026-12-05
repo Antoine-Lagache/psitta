@@ -1,3 +1,5 @@
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
 import 'package:psitta/application/controllers/statistic_controller.dart';
 import 'package:psitta/domain/answer/exercise_answer.dart';
 import 'package:psitta/domain/exercise/word_exercise.dart';
@@ -10,23 +12,29 @@ import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import '../../infrastructure/persistence/support/persistence_test_database.dart';
+import '../../infrastructure/persistence/support/bank_fixture.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository exerciseRepository;
   late SessionRepository sessionRepository;
   late StatisticController controller;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     exerciseRepository = ExerciseRepository(database);
     sessionRepository = SessionRepository(
       database,
       exerciseRepository: exerciseRepository,
     );
     controller = StatisticController(
+      learningBankRepository: LearningBankRepository(database),
+      appSettingRepository: AppSettingRepository(database),
       sessionRepository: sessionRepository,
       exerciseHistoryRepository: ExerciseHistoryRepository(database),
     );
@@ -35,9 +43,7 @@ void main() {
   tearDown(() => testDatabase.dispose());
 
   Future<WordExercise> createWordExercise() async {
-    final exerciseId = await exerciseRepository.createWordExercise(
-      await testDatabase.insertContent(),
-    );
+    final exerciseId = await bank.addExercise('word');
     return await exerciseRepository.getById(exerciseId) as WordExercise;
   }
 
@@ -46,6 +52,8 @@ void main() {
       exercises: [exercise],
       sessionType: SessionType.wordSession,
       config: SRSConfig(),
+      bankId: bank.bankId,
+      commitUid: bank.root,
     );
   }
 

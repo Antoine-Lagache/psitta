@@ -5,12 +5,12 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:psitta/infrastructure/persistence/database/migration_registry.dart';
 import 'package:psitta/infrastructure/persistence/database/psitta_sqlite_open_factory.dart';
-import 'package:psitta/infrastructure/persistence/release/character_exercise_release_importer.dart';
 import 'package:psitta/infrastructure/persistence/release/release_content_importer.dart';
+import 'package:psitta/infrastructure/persistence/release/release_content_migration.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 
 /// Run with flutter test tools/build_bundled_database.dart.
-/// Uses the real migrations, importer, DAOs, and initial domain state.
+/// Uses the real migrations and the same content installation as the app.
 void main() {
   test('build the bundled SQLite snapshot', () async {
     const outputPath = String.fromEnvironment(
@@ -26,14 +26,17 @@ void main() {
     try {
       await database.initialize();
       await createMigrationRunner().migrate(database);
-      await ReleaseContentImporter(
+      await ReleaseContentMigration(
         database,
-        loadAsset: (path) => File(path).readAsBytes(),
-      ).importIfEmpty();
-      await CharacterExerciseReleaseImporter(
-        database,
-        loadAsset: (path) => File(path).readAsBytes(),
-      ).importIfNeeded();
+        importer: ReleaseContentImporter(loadAsset: (path) => File(path).readAsBytes()),
+      ).migrateIfNeeded();
+      final rootUid =
+          (await database.get(
+                'SELECT head_commit_uid FROM learning_bank',
+              ))['head_commit_uid']
+              as String;
+      expect((await database.get('SELECT COUNT(*) FROM bank_commit')).values.single, 1);
+      expect((await database.get('SELECT COUNT(*) FROM learning_bank')).values.single, 1);
       expect((await database.get('PRAGMA integrity_check')).values.single, 'ok');
       expect(await database.getAll('PRAGMA foreign_key_check'), isEmpty);
       final version = (await database.get('PRAGMA user_version'))['user_version'];
@@ -43,23 +46,17 @@ void main() {
       final bytes = await File(snapshot).readAsBytes();
       final compressed = gzip.encode(bytes);
       final sourceManifest = await File(
-        'assets/content/v0_1/manifest.json',
-      ).readAsBytes();
-      final characterManifest = await File(
-        'assets/content/v0_2/manifest.json',
+        'assets/content/v0_3/manifest.json',
       ).readAsBytes();
       final metadata = {
         'format_version': 1,
         'database_version': version,
+        'bank_root_uid': rootUid,
         'database_bytes': bytes.length,
         'database_sha256': sha256.convert(bytes).toString(),
         'gzip_sha256': sha256.convert(compressed).toString(),
         'content_manifest_sha256': sha256.convert(sourceManifest).toString(),
-        'character_content_manifest_sha256': sha256.convert(characterManifest).toString(),
-        'counts': {
-          ...(jsonDecode(utf8.decode(sourceManifest)) as Map),
-          'character_exercises': 309,
-        },
+        'counts': (jsonDecode(utf8.decode(sourceManifest)) as Map)['counts'],
       };
       await File('${output.path}/psitta.db.gz').writeAsBytes(compressed, flush: true);
       await File('${output.path}/manifest.json').writeAsString(

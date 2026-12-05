@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/exercise/exercise_status.dart';
 import 'package:psitta/domain/sessions/session_type.dart';
 
@@ -5,7 +6,12 @@ export 'package:psitta/domain/exercise/exercise_status.dart';
 
 /// Mutable aggregate owned by [Session] and persisted as the session result.
 class SessionResult {
-  int? id;
+  /// Null until the new session is persisted.
+  SessionResultId? id;
+
+  /// Local bank and exact editorial state captured when the session starts.
+  final LearningBankId bankId;
+  final CommitUid commitUid;
 
   SessionType sessionType;
 
@@ -20,10 +26,15 @@ class SessionResult {
   DateTime? endAt;
   Duration totalTimeSpent;
 
-  SessionResult({this.id, required this.sessionType, this.totalTimeSpent = Duration.zero})
-    : numberOfAnswersByStatus = List<int>.filled(ExerciseStatus.values.length, 0),
-      numberOfUniqueExercisesCompleted = 0,
-      endAt = null {
+  SessionResult({
+    this.id,
+    required this.bankId,
+    required this.commitUid,
+    required this.sessionType,
+    this.totalTimeSpent = Duration.zero,
+  }) : numberOfAnswersByStatus = List<int>.filled(ExerciseStatus.values.length, 0),
+       numberOfUniqueExercisesCompleted = 0,
+       endAt = null {
     if (totalTimeSpent.isNegative) {
       throw ArgumentError.value(totalTimeSpent, 'totalTimeSpent', 'Must not be negative');
     }

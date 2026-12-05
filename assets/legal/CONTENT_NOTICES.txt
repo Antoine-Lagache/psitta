@@ -1,7 +1,7 @@
-Psitta v0.1 learning content — sources and adaptations
+Psitta v0.3 learning content — sources and adaptations
 
 The software license is MIT. It does not replace the licenses of the learning
-content bundled under assets/content/v0_1/.
+content and audio bundled under assets/content/v0_3/.
 
 JMdict (Japanese and English components)
 Copyright James William BREEN and the Electronic Dictionary Research and
@@ -34,9 +34,20 @@ recommended attribution. Psitta does not bundle its kanji dataset.
 https://www.tanos.co.uk/jlpt/
 JLPT levels are unofficial study-list classifications, not official exam lists.
 
+Japanese audio: AivisSpeech voice "阿井田 茂" by 古山キリヲ (khirio)
+The 4,905 Japanese audio files are synthetic speech. They were generated with
+AivisSpeech Engine 1.2.0 and the voice model "阿井田 茂" (style ノーマル),
+created and voiced by 古山キリヲ. They are not recordings of a real person, and
+they are not official content of the voice model's author or character.
+Voice model license: Aivis Common Model License (ACML) 1.0.
+https://hub.aivis-project.com/aivm-models/47e53151-a378-46f3-abee-ce13aa07feb1
+https://github.com/Aivis-Project/ACML/blob/master/ACML-1.0.md
+The ACML 1.0 text (Japanese only) follows this notice.
+
 Adaptations by Antoine Lagache / Psitta
 The source material has been selected, filtered, ordered and grouped into
-1,297 word exercises and 1,357 sentence groups (3,452 Japanese-English instances).
+1,297 word exercises and 1,380 sentence groups (3,452 Japanese-English instances).
+Psitta also provides 309 kana exercises.
 Selected dictionary senses have been reformatted, and separate question/answer
 HTML fragments with furigana have been generated. On 15 flagged sentence cards,
 the Tatoeba translation is preserved alongside an explanation and an AI-generated
@@ -49,7 +60,11 @@ Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0):
 https://creativecommons.org/licenses/by-sa/4.0/
 The underlying Tatoeba sentences remain available under CC BY 2.0 France.
 Preserve the source credits and license notices when redistributing the data.
-The shared CC BY-SA 4.0 license and EDRDG statement follow this notice.
+The audio was generated under the ACML 1.0 conditions of the voice model.
+When reusing or redistributing the audio, respect the uses that ACML 1.0
+prohibits.
+The shared CC BY-SA 4.0 license, the EDRDG statement and the ACML 1.0 text
+follow this notice.
 JMdict documentation is bundled in assets/legal/JMDICT_DOCUMENTATION.txt
 and available at the EDRDG project URL above. The Tatoeba license is available
 at the Creative Commons URL above.
@@ -57,6 +72,7 @@ at the Creative Commons URL above.
 Generation source: psitta-content, frozen editorial export dated 2026-10-16.
 Input: data/review/v0_1_exercises_reconstructed_draft.json.
 Input SHA-256: 33e1083706425ce4e539f241efceec1837197e20b5cfdc32a75e843d9fe7b808.
-The manifest in assets/content/v0_1/ records the frozen input and output hashes.
+The manifest in assets/content/v0_3/ records the content and audio sources
+and the hash of every bundled file.
 Bundled exercise files and these notices are available with the application:
 https://github.com/Antoine-Lagache/psitta

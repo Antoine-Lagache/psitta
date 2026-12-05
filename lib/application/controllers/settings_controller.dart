@@ -1,15 +1,34 @@
-import 'package:psitta/infrastructure/persistence/dao/app_setting_dao.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
+import 'package:psitta/domain/time/day_start.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
 
-/// Generic key/value access for application settings.
-///
-/// Setting names, defaults and validation belong to the UI/features using
-/// them; this controller deliberately does not define a catalogue of settings.
+/// Typed access to global application settings and to the bank's session
+/// profiles. Defaults live with the settings, not in the UI.
 class SettingsController {
-  final AppSettingDao _settings;
+  static const _themeKey = 'appearance.theme';
 
-  SettingsController(this._settings);
+  final AppSettingRepository _settings;
+  final SessionProfileRepository _profiles;
 
-  Future<String?> get(String key) => _settings.get(key);
+  SettingsController(this._settings, this._profiles);
 
-  Future<void> set(String key, String value) => _settings.set(key, value);
+  /// Stored theme name (`light`, `dark` or `psitta`), or null if never set.
+  Future<String?> getTheme() => _settings.get(_themeKey);
+
+  Future<void> setTheme(String name) => _settings.set(_themeKey, name);
+
+  Future<DayStart> getDayStart() => _settings.getDayStart();
+
+  Future<void> setDayStart(DayStart value) => _settings.setDayStart(value);
+
+  Future<SessionProfiles> getSessionProfiles() => _profiles.getProfiles();
+
+  Future<void> selectSessionProfile(String profileId) =>
+      _profiles.selectProfile(profileId);
+
+  Future<void> updateCustomProfile(SessionProfileValues values) =>
+      _profiles.updateCustom(values);
+
+  Future<void> resetCustomProfile() => _profiles.resetCustom();
 }

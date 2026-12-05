@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/exercise/exercise.dart';
 import 'package:psitta/domain/sentences/sentence_group.dart';
 
@@ -6,7 +7,7 @@ export 'package:psitta/domain/sentences/sentence_group.dart';
 /// Selects and trains sentences from one group before completing the exercise.
 class SentenceExercise extends Exercise {
   final SentenceGroup _sentences;
-  int get groupId => _sentences.id;
+  SentenceGroupId get groupId => _sentences.id;
   SentenceGroup get sentences => _sentences;
 
   SentenceExercise({
@@ -14,6 +15,7 @@ class SentenceExercise extends Exercise {
     required super.trainingCountMax,
     super.trainingCount,
     required super.id,
+    required super.exerciseId,
     required super.status,
     required super.srsState,
   }) : _sentences = sentences {
@@ -26,7 +28,7 @@ class SentenceExercise extends Exercise {
   }
 
   @override
-  int getContentId() => _sentences.getSentence().contentId;
+  ContentId getContentId() => _sentences.getSentence().contentId;
 
   @override
   bool isGradeAllowed(Grade grade) {
@@ -43,7 +45,7 @@ class SentenceExercise extends Exercise {
         answer: answer,
         exerciseId: id,
         status: answeredStatus,
-        sentenceInstanceId: _sentences.getSentence().id,
+        sentenceId: _sentences.getSentence().id,
       ),
     );
   }

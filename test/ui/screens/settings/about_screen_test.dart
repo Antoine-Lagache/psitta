@@ -5,16 +5,33 @@ import 'package:psitta/ui/screens/settings/settings_screen.dart';
 
 void main() {
   testWidgets('opens the About screen from Settings', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SettingsScreen())));
 
     expect(find.text('Settings'), findsNothing);
-    expect(find.text('About Psitta'), findsOne);
     expect(find.text('Color theme'), findsOne);
 
-    await tester.tap(find.text('About Psitta'));
+    await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
 
     expect(find.text('About Psitta'), findsOne);
+    expect(find.text('Created by Antoine Lagache.'), findsOne);
+  });
+
+  testWidgets('keeps the About button beside the tabs on a narrow phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SettingsScreen())));
+
+    expect(find.text('General'), findsOne);
+    expect(find.text('Sessions'), findsOne);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('About Psitta'));
+    await tester.pumpAndSettle();
     expect(find.text('Created by Antoine Lagache.'), findsOne);
   });
 

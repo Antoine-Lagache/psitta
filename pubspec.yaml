@@ -2,7 +2,7 @@ name: psitta
 description: "An open-source Japanese kana, vocabulary and sentence learning app."
 publish_to: 'none'
 
-version: 0.2.0+4
+version: 0.3.0+5
 homepage: https://github.com/Antoine-Lagache/psitta
 repository: https://github.com/Antoine-Lagache/psitta
 issue_tracker: https://github.com/Antoine-Lagache/psitta/issues
@@ -24,6 +24,7 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
   sqlite_async: ^0.14.4
   url_launcher: ^6.3.2
+  uuid: ^4.6.0
 
 dev_dependencies:
   flutter_test:
@@ -44,8 +45,6 @@ flutter:
   assets:
     - assets/database/
     - assets/legal/
-    - assets/content/v0_1/manifest.json
-    - assets/content/v0_1/word_exercises.jsonl.gz
-    - assets/content/v0_1/sentence_exercises.jsonl.gz
-    - assets/content/v0_2/manifest.json
-    - assets/content/v0_2/character_exercises.jsonl.gz
+    - assets/content/v0_3/
+    - assets/content/v0_3/html/
+    - assets/content/v0_3/audio/

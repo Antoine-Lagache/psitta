@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:psitta/application/startup/content_release_state.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
 import 'package:psitta/application/models/session/session_overview.dart';
-import 'package:psitta/domain/sessions/session_type.dart';
 import 'package:psitta/ui/presentation/content/content_renderer.dart';
 import 'package:psitta/ui/presentation/load_error_content.dart';
 import 'package:psitta/ui/screens/home/home_content.dart';
@@ -15,15 +13,11 @@ import 'package:psitta/ui/screens/learning/learning_screen.dart';
 class HomeScreen extends StatefulWidget {
   final SessionController sessionController;
   final ContentRenderer contentRenderer;
-  final ContentReleaseState contentReleaseState;
-  final bool characterSessionsEnabled;
   final ValueListenable<int>? refreshSignal;
 
   const HomeScreen({
     required this.sessionController,
     required this.contentRenderer,
-    required this.contentReleaseState,
-    this.characterSessionsEnabled = true,
     this.refreshSignal,
     super.key,
   });
@@ -35,14 +29,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<SessionOverview>> _sessionOverviews;
   bool _openingSession = false;
-  ContentReleaseStatus? _lastContentStatus;
 
   @override
   void initState() {
     super.initState();
     _sessionOverviews = widget.sessionController.getSessionOverviews();
-    _lastContentStatus = widget.contentReleaseState.status;
-    widget.contentReleaseState.addListener(_onContentReleaseChanged);
     widget.refreshSignal?.addListener(_onExternalRefresh);
   }
 
@@ -50,20 +41,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) unawaited(_reload());
   }
 
-  void _onContentReleaseChanged() {
-    final status = widget.contentReleaseState.status;
-    if (status == _lastContentStatus) return;
-    _lastContentStatus = status;
-    if (status == ContentReleaseStatus.ready) {
-      unawaited(_reload());
-    } else if (mounted) {
-      setState(() {});
-    }
-  }
-
   @override
   void dispose() {
-    widget.contentReleaseState.removeListener(_onContentReleaseChanged);
     widget.refreshSignal?.removeListener(_onExternalRefresh);
     super.dispose();
   }
@@ -77,11 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _selectSession(SessionOverview overview) async {
-    if (_openingSession ||
-        (overview.sessionType == SessionType.characterSession &&
-            widget.contentReleaseState.status != ContentReleaseStatus.ready)) {
-      return;
-    }
+    if (_openingSession) return;
     _openingSession = true;
 
     try {
@@ -176,16 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return HomeContent(
-      overviews: snapshot.requireData
-          .where(
-            (overview) =>
-                widget.characterSessionsEnabled ||
-                overview.hasActiveSession ||
-                overview.sessionType != SessionType.characterSession,
-          )
-          .toList(),
-      loadingCharacters: widget.contentReleaseState.isLoading,
-      characterLoadFailed: widget.contentReleaseState.hasFailed,
+      overviews: snapshot.requireData,
       onRefresh: _reload,
       onSessionSelected: _selectSession,
       onSessionAbandon: (overview) => _abandonSession(overview),

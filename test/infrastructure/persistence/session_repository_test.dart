@@ -5,23 +5,26 @@ import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/domain/srs/srs_config.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_history_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
-import 'package:psitta/infrastructure/persistence/repositories/sentence_group_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import 'support/persistence_test_database.dart';
+import 'support/bank_fixture.dart';
 import '../../support/srs_state_fixtures.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository exerciseRepository;
   late SessionRepository repository;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     exerciseRepository = ExerciseRepository(database);
     repository = SessionRepository(database, exerciseRepository: exerciseRepository);
   });
@@ -29,8 +32,7 @@ void main() {
   tearDown(() => testDatabase.dispose());
 
   Future<WordExercise> createWordExercise() async {
-    final contentId = await testDatabase.insertContent();
-    final exerciseId = await exerciseRepository.createWordExercise(contentId);
+    final exerciseId = await bank.addExercise('word');
     return await exerciseRepository.getById(exerciseId) as WordExercise;
   }
 
@@ -39,6 +41,8 @@ void main() {
       exercises: [exercise],
       sessionType: SessionType.wordSession,
       config: SRSConfig(),
+      bankId: bank.bankId,
+      commitUid: bank.root,
     );
   }
 
@@ -90,7 +94,7 @@ void main() {
         exercise.status = status;
         if (status == ExerciseStatus.learning || status == ExerciseStatus.relearning) {
           exercise.srsState = learningSrsState(
-            exerciseId: exercise.id,
+            exerciseId: exercise.id.value,
             interval: const Duration(minutes: 1),
             lastReview: now,
             relearning: status == ExerciseStatus.relearning,
@@ -103,6 +107,8 @@ void main() {
         exercises: exercises,
         sessionType: SessionType.wordSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       session.beginSession(now);
       final sessionId = await repository.save(session);
@@ -169,6 +175,18 @@ void main() {
       expect(restored.currentExercise.srsState.lastReview?.toUtc(), answeredAt);
     });
 
+    test('rejects answer progress from an exercise outside the session', () async {
+      final exercise = await createWordExercise();
+      final unrelated = await createWordExercise();
+      final session = createWordSession(exercise);
+      session.beginSession(DateTime.utc(2026, 9, 5));
+      session.intermediateResult.id = await repository.save(session);
+      await expectLater(
+        repository.saveAnswerProgress(session, unrelated),
+        throwsArgumentError,
+      );
+    });
+
     test('final answer stores the result and removes the active snapshot', () async {
       final exercise = await createWordExercise();
       final session = createWordSession(exercise);
@@ -204,17 +222,11 @@ void main() {
     });
 
     test('restores sentence training status and remaining count', () async {
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final groupId = await sentenceGroupRepository.createGroup();
-      await sentenceGroupRepository.createInstance(
-        groupId,
-        await testDatabase.insertContent(),
+      final exerciseId = await bank.addExercise(
+        'sentence',
+        trainingCountMax: 2,
+        sentenceCount: 2,
       );
-      await sentenceGroupRepository.createInstance(
-        groupId,
-        await testDatabase.insertContent(),
-      );
-      final exerciseId = await exerciseRepository.createSentenceExercise(groupId, 2);
       final exercise = await exerciseRepository.getById(exerciseId) as SentenceExercise;
       exercise.status = ExerciseStatus.consolidating;
       exercise.trainingCount = 1;
@@ -222,6 +234,8 @@ void main() {
         exercises: [exercise],
         sessionType: SessionType.sentenceSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       final startedAt = DateTime.utc(2026, 9, 5, 11);
 
@@ -237,7 +251,7 @@ void main() {
 
       restored.resumeSession(startedAt.add(const Duration(minutes: 3)));
       final restoredExercise = restored.currentExercise as SentenceExercise;
-      expect(restoredExercise.groupId, groupId);
+      expect(restoredExercise.groupId, exercise.groupId);
       expect(restoredExercise.trainingCountMax, 2);
       expect(restoredExercise.trainingCount, 1);
       expect(restoredExercise.sentences.sentences, hasLength(2));
@@ -273,7 +287,7 @@ void main() {
       session.intermediateResult.id = await repository.save(session);
       exercise.status = ExerciseStatus.learning;
       exercise.srsState = learningSrsState(
-        exerciseId: exercise.id,
+        exerciseId: exercise.id.value,
         interval: const Duration(minutes: 1),
         lastReview: startedAt,
       );

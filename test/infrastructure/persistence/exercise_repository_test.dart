@@ -2,6 +2,7 @@ import 'package:psitta/domain/answer/exercise_answer.dart';
 import 'package:psitta/domain/exercise/sentence_exercise.dart';
 import 'package:psitta/domain/exercise/character_exercise.dart';
 import 'package:psitta/domain/history/exercise_history_entry.dart';
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/sessions/session.dart';
 import 'package:psitta/domain/srs/srs_config.dart';
 import 'package:psitta/domain/srs/srs_state.dart';
@@ -13,19 +14,22 @@ import 'package:test/test.dart';
 
 import 'package:psitta/domain/exercise/word_exercise.dart';
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
-import 'package:psitta/infrastructure/persistence/repositories/sentence_group_repository.dart';
 
 import 'support/persistence_test_database.dart';
+import 'support/bank_fixture.dart';
 import '../../support/srs_state_fixtures.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository repository;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     repository = ExerciseRepository(database);
   });
 
@@ -41,19 +45,17 @@ void main() {
       expect(foreignKeysEnabled, 1);
     });
 
-    test('createWordExercise creates and returns an exercise id', () async {
-      final contentId = await testDatabase.insertContent();
+    test('reconstructs a word exercise from its progression', () async {
+      final exerciseId = await bank.addExercise('word');
 
-      final exerciseId = await repository.createWordExercise(contentId);
-
-      expect(exerciseId, greaterThan(0));
+      expect(exerciseId.value, greaterThan(0));
 
       final exercise = await repository.getById(exerciseId);
 
       expect(exercise, isA<WordExercise>());
       final wordExercise = exercise as WordExercise;
       expect(wordExercise.id, exerciseId);
-      expect(wordExercise.contentId, contentId);
+      expect(wordExercise.contentId.commitUid, bank.root);
       expect(wordExercise.status, ExerciseStatus.newExercise);
       expect(wordExercise.trainingCountMax, 0);
       expect(wordExercise.trainingCount, 0);
@@ -61,149 +63,98 @@ void main() {
       expect(wordExercise.srsState.lastReview, isNull);
     });
 
-    test('createSentenceExercise rejects an empty sentence group', () async {
-      await database.execute('INSERT INTO sentence_group (id) VALUES (1)');
-
-      await expectLater(
-        repository.createSentenceExercise(1, 0),
-        throwsA(isA<ArgumentError>()),
-      );
+    test('reconstructs sentence and character exercises', () async {
+      final sentenceId = await bank.addExercise('sentence', trainingCountMax: 1);
+      final sentence = await repository.getById(sentenceId) as SentenceExercise;
+      expect(sentence.id, sentenceId);
+      expect(sentence.trainingCount, 1);
+      expect(sentence.trainingCountMax, 1);
+      expect(sentence.sentences.sentences.single.state.shownCount, 0);
+      final characterId = await bank.addExercise('character', trainingCountMax: 1);
+      final character = await repository.getById(characterId) as CharacterExercise;
+      expect(character.id, characterId);
+      expect(character.trainingCount, 1);
+      expect(character.trainingCountMax, 1);
+      expect(character.status, ExerciseStatus.newExercise);
     });
 
-    test('createSentenceExercise creates and returns an exercise id', () async {
-      final contentId = await testDatabase.insertContent();
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final sentenceGroupId = await sentenceGroupRepository.createGroup();
-      final sentenceInstanceId = await sentenceGroupRepository.createInstance(
-        sentenceGroupId,
-        contentId,
-      );
-
-      final exerciseId = await repository.createSentenceExercise(sentenceGroupId, 1);
-
-      expect(exerciseId, greaterThan(0));
-
-      final exercise = await repository.getById(exerciseId);
-
-      expect(exercise, isA<SentenceExercise>());
-      final sentenceExercise = exercise as SentenceExercise;
-      expect(sentenceExercise.id, exerciseId);
-      expect(sentenceExercise.groupId, sentenceGroupId);
-      expect(sentenceExercise.trainingCountMax, 1);
-      expect(sentenceExercise.trainingCount, 1);
-      expect(sentenceExercise.sentences.sentences, hasLength(1));
-      expect(sentenceExercise.sentences.sentences.single.id, sentenceInstanceId);
-      expect(sentenceExercise.sentences.sentences.single.contentId, contentId);
-    });
-
-    test(
-      'createCharacterExercise stores and reloads the common training configuration',
-      () async {
-        final contentId = await testDatabase.insertContent();
-
-        final exerciseId = await repository.createCharacterExercise(
-          contentId,
-          trainingCountMax: 1,
-        );
-        final exercise = await repository.getById(exerciseId);
-
-        expect(exercise, isA<CharacterExercise>());
-        final characterExercise = exercise! as CharacterExercise;
-        expect(characterExercise.id, exerciseId);
-        expect(characterExercise.contentId, contentId);
-        expect(characterExercise.trainingCountMax, 1);
-        expect(characterExercise.trainingCount, 1);
-        expect(characterExercise.status, ExerciseStatus.newExercise);
-      },
-    );
-
-    test('prevents deleting a sentence group used by an exercise', () async {
-      final contentId = await testDatabase.insertContent();
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final sentenceGroupId = await sentenceGroupRepository.createGroup();
-      await sentenceGroupRepository.createInstance(sentenceGroupId, contentId);
-      final exerciseId = await repository.createSentenceExercise(sentenceGroupId, 1);
-
-      await expectLater(
-        sentenceGroupRepository.deleteSentenceGroup(sentenceGroupId),
-        throwsA(anything),
-      );
-
-      expect(await repository.getById(exerciseId), isA<SentenceExercise>());
-    });
-
-    test('getById returns null for an unknown exercise', () async {
-      final exercise = await repository.getById(999);
-
-      expect(exercise, isNull);
-    });
-
-    test('getNewExercises returns newly created exercises', () async {
-      final contentId = await testDatabase.insertContent();
-
-      final exerciseId = await repository.createWordExercise(contentId);
-
-      final exercises = await repository.getNewExercises(10, 'word');
-
-      expect(exercises, hasLength(1));
-      expect(exercises.first.id, exerciseId);
-      expect(exercises.first, isA<WordExercise>());
+    test('unknown progression returns null', () async {
+      expect(await repository.getById(ExerciseProgressId(999)), isNull);
     });
 
     test('training history alone does not schedule a new exercise', () async {
-      final contentId = await testDatabase.insertContent();
-      final exerciseId = await repository.createWordExercise(contentId);
-      final exercise = await repository.getById(exerciseId) as WordExercise;
+      final id = await bank.addExercise('word');
+      final exercise = (await repository.getById(id))!;
       exercise.newHistoryEntry.add(
         ExerciseHistoryEntry(
-          exerciseId: exerciseId,
+          exerciseId: id,
           grade: Grade.good,
           answeredAt: DateTime.utc(2026, 9, 18),
           status: ExerciseStatus.consolidating,
         ),
       );
       await repository.save(exercise);
-
-      final newExercises = await repository.getNewExercises(10, 'word');
-      expect(newExercises.map((item) => item.id), contains(exerciseId));
-      expect(await repository.countNewExercises('word'), 1);
-      expect(await repository.countDueExercises(DateTime.utc(2026, 9, 18), 'word'), 0);
+      final exercises = await repository.getNewExercises(bank.bankId, 10, 'word');
+      expect(exercises.single.id, id);
+      expect(exercises.single.status, ExerciseStatus.newExercise);
+      expect((await repository.getById(id))!.status, ExerciseStatus.newExercise);
+      expect(await repository.countNewExercises(bank.bankId, 'word'), 1);
+      expect(
+        await repository.countDueExercises(
+          bank.bankId,
+          DateTime.utc(2026, 9, 18),
+          'word',
+        ),
+        0,
+      );
     });
 
     test('getDueExercises returns due exercises', () async {
-      final contentId = await testDatabase.insertContent();
-
-      final exerciseId = await repository.createWordExercise(contentId);
-
-      // Make the exercise due.
-      await database.execute(
-        '''
-        UPDATE srs_state
-        SET due = 0, last_review = -1
-        WHERE exercise_id = ?
-        ''',
-        [exerciseId],
+      final id = await bank.addExercise('word');
+      final exercise = (await repository.getById(id))!;
+      final now = DateTime.utc(2026, 9, 18);
+      exercise.srsState = reviewSrsState(
+        exerciseId: id.value,
+        lastReview: now.subtract(const Duration(days: 2)),
+        interval: const Duration(days: 1),
       );
+      await repository.save(exercise);
+      expect(
+        (await repository.getDueExercises(bank.bankId, now, 10, 'word')).single.id,
+        id,
+      );
+    });
 
-      final exercises = await repository.getDueExercises(DateTime.now(), 10, 'word');
-
-      expect(exercises, hasLength(1));
-      expect(exercises.first.id, exerciseId);
+    test('session selection shares one snapshot for due and new exercises', () async {
+      final fresh = await bank.addExercise('word');
+      final due = await bank.addExercise('word');
+      await bank.addExercise('character');
+      final exercise = (await repository.getById(due))!;
+      final now = DateTime.utc(2026, 9, 18);
+      exercise.srsState = reviewSrsState(
+        exerciseId: due.value,
+        lastReview: now.subtract(const Duration(days: 2)),
+        interval: const Duration(days: 1),
+      );
+      await repository.save(exercise);
+      final selection = await repository.selectForSession(
+        bank.bankId,
+        now,
+        reviewCount: 1,
+        newCount: 1,
+        type: 'word',
+      );
+      expect(selection.commitUid, bank.root);
+      expect(selection.exercises.map((exercise) => exercise.id), [due, fresh]);
     });
 
     test('countNewExercises counts exercises with no FSRS review by type', () async {
-      final firstContentId = await testDatabase.insertContent();
-      final secondContentId = await testDatabase.insertContent();
-      final wordExerciseId = await repository.createWordExercise(firstContentId);
-
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final sentenceGroupId = await sentenceGroupRepository.createGroup();
-      await sentenceGroupRepository.createInstance(sentenceGroupId, secondContentId);
-      await repository.createSentenceExercise(sentenceGroupId, 1);
+      final wordExerciseId = await bank.addExercise('word');
+      await bank.addExercise('sentence', trainingCountMax: 1);
 
       final reviewedWord = await repository.getById(wordExerciseId) as WordExercise;
       reviewedWord.srsState = reviewSrsState(
-        exerciseId: wordExerciseId,
+        exerciseId: wordExerciseId.value,
         lastReview: DateTime.utc(2026, 9, 18),
         interval: const Duration(days: 1),
       );
@@ -217,43 +168,32 @@ void main() {
       );
       await repository.save(reviewedWord);
 
-      expect(await repository.countNewExercises('word'), 0);
-      expect(await repository.countNewExercises('sentence'), 1);
-      expect(await repository.countNewExercises(null), 1);
+      expect(await repository.countNewExercises(bank.bankId, 'word'), 0);
+      expect(await repository.countNewExercises(bank.bankId, 'sentence'), 1);
+      expect(await repository.countNewExercises(bank.bankId, null), 1);
     });
 
     test('countProgressByType classifies each exercise type independently', () async {
-      final wordNewContent = await testDatabase.insertContent();
-      final wordStartedContent = await testDatabase.insertContent();
-      final sentenceContent = await testDatabase.insertContent();
-      final characterNewContent = await testDatabase.insertContent();
-      final characterStartedContent = await testDatabase.insertContent();
-
-      await repository.createWordExercise(wordNewContent);
-      final wordStartedId = await repository.createWordExercise(wordStartedContent);
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final sentenceGroupId = await sentenceGroupRepository.createGroup();
-      await sentenceGroupRepository.createInstance(sentenceGroupId, sentenceContent);
-      final sentenceId = await repository.createSentenceExercise(sentenceGroupId, 1);
-      await repository.createCharacterExercise(characterNewContent);
-      final characterStartedId = await repository.createCharacterExercise(
-        characterStartedContent,
-      );
+      await bank.addExercise('word');
+      final wordStartedId = await bank.addExercise('word');
+      final sentenceId = await bank.addExercise('sentence', trainingCountMax: 1);
+      await bank.addExercise('character');
+      final characterStartedId = await bank.addExercise('character');
 
       await database.execute(
-        'UPDATE srs_state SET last_review = 100, stability = 30 WHERE exercise_id = ?',
-        [wordStartedId],
+        'UPDATE srs_state SET last_review = 100, stability = 30 WHERE exercise_progress_id = ?',
+        [wordStartedId.value],
       );
       await database.execute(
-        'UPDATE srs_state SET last_review = 100, stability = 31 WHERE exercise_id = ?',
-        [sentenceId],
+        'UPDATE srs_state SET last_review = 100, stability = 31 WHERE exercise_progress_id = ?',
+        [sentenceId.value],
       );
       await database.execute(
-        'UPDATE srs_state SET last_review = 100, stability = NULL WHERE exercise_id = ?',
-        [characterStartedId],
+        'UPDATE srs_state SET last_review = 100, stability = NULL WHERE exercise_progress_id = ?',
+        [characterStartedId.value],
       );
 
-      expect(await repository.countProgressByType(), {
+      expect(await repository.countProgressByType(bank.bankId), {
         'word': (notStarted: 1, started: 1, mastered: 0),
         'sentence': (notStarted: 0, started: 0, mastered: 1),
         'character': (notStarted: 1, started: 1, mastered: 0),
@@ -262,51 +202,43 @@ void main() {
 
     test('countDueExercises filters by type and includes the exact boundary', () async {
       final now = DateTime.utc(2026, 9, 18, 12);
-      final firstContentId = await testDatabase.insertContent();
-      final secondContentId = await testDatabase.insertContent();
-      final thirdContentId = await testDatabase.insertContent();
-      final dueWordId = await repository.createWordExercise(firstContentId);
-      final futureWordId = await repository.createWordExercise(secondContentId);
+      final dueWordId = await bank.addExercise('word');
+      final futureWordId = await bank.addExercise('word');
 
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final sentenceGroupId = await sentenceGroupRepository.createGroup();
-      await sentenceGroupRepository.createInstance(sentenceGroupId, thirdContentId);
-      final dueSentenceId = await repository.createSentenceExercise(sentenceGroupId, 1);
+      final dueSentenceId = await bank.addExercise('sentence', trainingCountMax: 1);
 
       await database.execute(
         '''
         UPDATE srs_state
-        SET due = CASE exercise_id
+        SET due = CASE exercise_progress_id
           WHEN ? THEN ?
           WHEN ? THEN ?
           WHEN ? THEN ?
         END,
         last_review = ?
-        WHERE exercise_id IN (?, ?, ?)
+        WHERE exercise_progress_id IN (?, ?, ?)
         ''',
         [
-          dueWordId,
+          dueWordId.value,
           now.microsecondsSinceEpoch,
-          futureWordId,
+          futureWordId.value,
           now.add(const Duration(microseconds: 1)).microsecondsSinceEpoch,
-          dueSentenceId,
+          dueSentenceId.value,
           now.subtract(const Duration(days: 1)).microsecondsSinceEpoch,
           now.subtract(const Duration(days: 2)).microsecondsSinceEpoch,
-          dueWordId,
-          futureWordId,
-          dueSentenceId,
+          dueWordId.value,
+          futureWordId.value,
+          dueSentenceId.value,
         ],
       );
 
-      expect(await repository.countDueExercises(now, 'word'), 1);
-      expect(await repository.countDueExercises(now, 'sentence'), 1);
-      expect(await repository.countDueExercises(now, null), 2);
+      expect(await repository.countDueExercises(bank.bankId, now, 'word'), 1);
+      expect(await repository.countDueExercises(bank.bankId, now, 'sentence'), 1);
+      expect(await repository.countDueExercises(bank.bankId, now, null), 2);
     });
 
     test('save round-trips every FSRS card field', () async {
-      final contentId = await testDatabase.insertContent();
-
-      final exerciseId = await repository.createWordExercise(contentId);
+      final exerciseId = await bank.addExercise('word');
       final exercise = await repository.getById(exerciseId);
       final reviewedAt = DateTime.utc(2026, 9, 4, 12, 30, 15, 250);
 
@@ -325,6 +257,7 @@ void main() {
 
       expect(savedExercise, isNotNull);
       expect(savedExercise!.id, exerciseId);
+      expect(savedExercise.status, ExerciseStatus.toReview);
       expect(savedExercise.srsState.state, fsrs.State.review);
       expect(savedExercise.srsState.step, isNull);
       expect(savedExercise.srsState.stability, 12.5);
@@ -339,8 +272,7 @@ void main() {
     });
 
     test('answer persistence rolls back when the session update fails', () async {
-      final contentId = await testDatabase.insertContent();
-      final exerciseId = await repository.createWordExercise(contentId);
+      final exerciseId = await bank.addExercise('word');
       final exercise = (await repository.getById(exerciseId))!;
       final sessionRepository = SessionRepository(
         database,
@@ -350,6 +282,8 @@ void main() {
         exercises: [exercise],
         sessionType: SessionType.wordSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       final answeredAt = DateTime(2026, 9, 4, 12);
 
@@ -361,7 +295,8 @@ void main() {
         SubmittedExerciseAnswer(grade: Grade.again, answeredAt: answeredAt),
       );
 
-      session.intermediateResult.id = -1;
+      // Use a valid typed ID that does not identify a persisted session.
+      session.intermediateResult.id = SessionResultId(persistedSessionId.value + 1);
       await expectLater(
         sessionRepository.saveAnswerProgress(session, answeredExercise),
         throwsA(anything),
@@ -378,31 +313,15 @@ void main() {
       final activeSnapshots = await database.readTransaction(
         (transaction) => transaction.getAll(
           'SELECT status_index FROM active_session_exercise WHERE session_result_id = ?',
-          [persistedSessionId],
+          [persistedSessionId.value],
         ),
       );
       expect(activeSnapshots, hasLength(1));
       expect(activeSnapshots.single['status_index'], ExerciseStatus.newExercise.code);
     });
 
-    test('delete removes an exercise', () async {
-      final contentId = await testDatabase.insertContent();
-
-      final exerciseId = await repository.createWordExercise(contentId);
-
-      await repository.delete(exerciseId);
-
-      final exercise = await repository.getById(exerciseId);
-
-      expect(exercise, isNull);
-      expect(await testDatabase.countRows('srs_state'), 0);
-      expect(await testDatabase.countRows('word_exercise'), 0);
-    });
-
     test('resetProgress removes history and restores initial word state', () async {
-      final contentId = await testDatabase.insertContent();
-
-      final exerciseId = await repository.createWordExercise(contentId);
+      final exerciseId = await bank.addExercise('word');
 
       final exercise = await repository.getById(exerciseId);
       final wordExercise = exercise as WordExercise;
@@ -416,7 +335,7 @@ void main() {
         ),
       );
       wordExercise.srsState = reviewSrsState(
-        exerciseId: exerciseId,
+        exerciseId: exerciseId.value,
         interval: const Duration(days: 12),
         lastReview: DateTime.utc(2026, 9, 4, 12),
         stability: 15,
@@ -444,14 +363,7 @@ void main() {
     });
 
     test('save and reset round-trip sentence progress', () async {
-      final contentId = await testDatabase.insertContent();
-      final sentenceGroupRepository = SentenceGroupRepository(database);
-      final sentenceGroupId = await sentenceGroupRepository.createGroup();
-      final sentenceInstanceId = await sentenceGroupRepository.createInstance(
-        sentenceGroupId,
-        contentId,
-      );
-      final exerciseId = await repository.createSentenceExercise(sentenceGroupId, 1);
+      final exerciseId = await bank.addExercise('sentence', trainingCountMax: 1);
       final exercise = await repository.getById(exerciseId) as SentenceExercise;
       final sentence = exercise.sentences.sentences.single;
       final reviewedAt = DateTime.utc(2026, 9, 4, 14);
@@ -460,7 +372,7 @@ void main() {
       sentence.state.accumulatedScore = 2.7;
       sentence.state.isInLearning = true;
       exercise.srsState = reviewSrsState(
-        exerciseId: exerciseId,
+        exerciseId: exerciseId.value,
         interval: const Duration(days: 3),
         lastReview: reviewedAt,
       );
@@ -470,7 +382,7 @@ void main() {
           grade: Grade.hard,
           answeredAt: reviewedAt,
           status: ExerciseStatus.newExercise,
-          sentenceInstanceId: sentenceInstanceId,
+          sentenceId: sentence.id,
         ),
       );
 

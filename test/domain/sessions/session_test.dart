@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/answer/exercise_answer.dart';
 import 'package:psitta/domain/exercise/sentence_exercise.dart';
 import 'package:psitta/domain/sentences/sentence_instance.dart';
@@ -13,18 +14,28 @@ void main() {
       final sentenceState = SentenceState();
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
-          id: 1,
-          sentences: [SentenceInstance(id: 1, contentId: 1, state: sentenceState)],
+          id: SentenceGroupId((CommitUid('test'), 3)),
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: sentenceState,
+            ),
+          ],
         ),
         trainingCountMax: 1,
-        id: 1,
+        id: ExerciseProgressId(1),
+        exerciseId: ExerciseId((CommitUid('test'), 4)),
         status: ExerciseStatus.newExercise,
-        srsState: SRSState(),
+        srsState: SRSState(exerciseId: ExerciseProgressId(1)),
       );
       final session = Session(
         exercises: [exercise],
         sessionType: SessionType.sentenceSession,
         config: SRSConfig(),
+        bankId: LearningBankId(1),
+        commitUid: CommitUid('test'),
       );
       final startedAt = DateTime.utc(2026, 9, 14, 10);
       session.beginSession(startedAt);
@@ -49,18 +60,28 @@ void main() {
       final sentenceState = SentenceState();
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
-          id: 1,
-          sentences: [SentenceInstance(id: 1, contentId: 1, state: sentenceState)],
+          id: SentenceGroupId((CommitUid('test'), 3)),
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: sentenceState,
+            ),
+          ],
         ),
         trainingCountMax: 1,
-        id: 1,
+        id: ExerciseProgressId(1),
+        exerciseId: ExerciseId((CommitUid('test'), 4)),
         status: ExerciseStatus.newExercise,
-        srsState: SRSState(),
+        srsState: SRSState(exerciseId: ExerciseProgressId(1)),
       );
       final session = Session(
         exercises: [exercise],
         sessionType: SessionType.sentenceSession,
         config: SRSConfig(),
+        bankId: LearningBankId(1),
+        commitUid: CommitUid('test'),
       );
       final now = DateTime.utc(2026, 9, 14, 10);
       session.beginSession(now);
@@ -77,18 +98,28 @@ void main() {
     test('does not expose an SRS interval during sentence consolidation', () {
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
-          id: 1,
-          sentences: [SentenceInstance(id: 1, contentId: 1, state: SentenceState())],
+          id: SentenceGroupId((CommitUid('test'), 3)),
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: SentenceState(),
+            ),
+          ],
         ),
         trainingCountMax: 1,
-        id: 1,
+        id: ExerciseProgressId(1),
+        exerciseId: ExerciseId((CommitUid('test'), 4)),
         status: ExerciseStatus.consolidating,
-        srsState: SRSState(),
+        srsState: SRSState(exerciseId: ExerciseProgressId(1)),
       );
       final session = Session(
         exercises: [exercise],
         sessionType: SessionType.sentenceSession,
         config: SRSConfig(),
+        bankId: LearningBankId(1),
+        commitUid: CommitUid('test'),
       );
       final now = DateTime.utc(2026, 9, 14, 10);
       session.beginSession(now);
@@ -104,18 +135,28 @@ void main() {
     test('accumulates only non-negative measured durations', () {
       final exercise = SentenceExercise(
         sentences: SentenceGroup(
-          id: 1,
-          sentences: [SentenceInstance(id: 1, contentId: 1, state: SentenceState())],
+          id: SentenceGroupId((CommitUid('test'), 3)),
+          sentences: [
+            SentenceInstance(
+              id: SentenceId((CommitUid('test'), 2)),
+              entityId: 1,
+              contentId: ContentId((CommitUid('test'), 1)),
+              state: SentenceState(),
+            ),
+          ],
         ),
         trainingCountMax: 1,
-        id: 1,
+        id: ExerciseProgressId(1),
+        exerciseId: ExerciseId((CommitUid('test'), 4)),
         status: ExerciseStatus.newExercise,
-        srsState: SRSState(),
+        srsState: SRSState(exerciseId: ExerciseProgressId(1)),
       );
       final session = Session(
         exercises: [exercise],
         sessionType: SessionType.sentenceSession,
         config: SRSConfig(),
+        bankId: LearningBankId(1),
+        commitUid: CommitUid('test'),
       );
       session.beginSession(DateTime.utc(2026, 9, 14, 10));
 

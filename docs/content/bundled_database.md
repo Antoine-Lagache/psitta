@@ -51,9 +51,9 @@ injected loader. It is not part of normal `flutter test` discovery under `test/`
   error rather than being applied to a fresh snapshot.
 - SQLite opens through the usual factory (including foreign keys), then runs
   pending migrations. A database newer than the supported schema is rejected.
-- The old import path is retained for an existing, migrated but empty database,
-  such as an interrupted installation of an earlier app version. It still uses
-  one atomic transaction and skips databases containing exercises.
+- An existing database without a learning bank, or with 0.2 data under the
+  `legacy_` prefix, receives the corpus through `ReleaseContentMigration`, in
+  one transaction that also carries over learner progress.
 
 The rename protects against process interruption. Full durability through sudden
 power loss remains dependent on the platform filesystem and directory metadata
@@ -70,10 +70,12 @@ new schema directly; existing installations run the migration against their
 own database. Do not replace a user's database with the newer snapshot.
 
 For a content change, update the JSONL archives and their content manifest, then
-regenerate. This updates **new installations only**. Updating existing learners
-requires a separate content migration that maps stable exercise identities and
-preserves SRS state, history and session references. A database schema version
-alone does not describe the corpus version.
+regenerate. The current snapshot uses `assets/content/v0_3/`. Existing learners
+map legacy exercises by type and source order, confirmed by their front HTML.
+The migration preserves SRS state, answer history, sentence progress, session
+results and resumable-session references; it aborts without changes if counts
+or front HTML differ. A database schema version alone does not describe the
+corpus version.
 
 The snapshot equivalence test compares all table definitions and rows against a
 fresh migration plus import. It also checks the source manifest, foreign keys,
@@ -83,8 +85,7 @@ schema, importer, initial state or bundled content. Timing printed by the test i
 informational; measure a release build on target devices for user-facing startup
 latency. It measures database initialization, not complete UI/media startup.
 
-Development sample seeding remains a separate explicit facility. The release
-snapshot is built exclusively from `assets/content/v0_1/`.
+The release snapshot is built exclusively from `assets/content/v0_3/`.
 
 ## Final editorial reference (2026-10-19)
 
@@ -115,6 +116,18 @@ importer uses HTML and list order; it does not persist those source IDs or enfor
 `recommended_session`. Consequently the editorial 4/3 schedule is a recommendation,
 not a guarantee provided by the runtime scheduler.
 
-Existing populated databases are **not** updated. To test these exercises without
-losing real progress, use a separate clean installation/profile. Clearing app data
-also installs the new corpus on next launch, but deletes local learning progress.
+That v0.1-era behavior was superseded by the v0.3 content migration described
+above, which replaces the corpus while retaining learner progress.
+
+## v0.3 bank snapshot
+
+The generator now builds a frozen root commit and one installed bank from the
+packaged corpus using `ReleaseBankRoot`. Its UID is derived from the
+SHA-256 of the ordered JSON snapshots (including the format version, metadata,
+and media references), not from user data or a randomly generated UUID.
+The manifest records this UID. Independent builds of the same corpus must
+produce the same bank rows; the snapshot equivalence test checks this.
+
+The frozen root includes the official audio references and has the same UID on
+every device. Audio bytes are copied to the local media directory on first
+render. Learner progress is stored separately from the frozen corpus.

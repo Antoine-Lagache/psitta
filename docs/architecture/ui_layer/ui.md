@@ -26,7 +26,9 @@ flowchart TD
 Material 3 theme. `PsittaBootstrap` creates `AppDependencies` asynchronously
 and represents three startup states:
 
-- loading displays a progress indicator;
+- loading displays a progress indicator; when `AppDependencies` reports that
+  the release content migration is about to run, it also explains that content
+  is being updated once and that progress is kept;
 - failure displays a retry action and includes the underlying exception only
   in debug mode;
 - ready builds `MainScreen` with the shared `SessionController`,
@@ -43,13 +45,16 @@ selects them with a Material `NavigationBar`. Constructing the screens once and
 keeping them in the stack preserves their state while switching tabs.
 
 The main screens constrain their content width rather than stretching cards
-across large desktop windows. Home, Learning, and Statistics use a maximum
-width of 720 logical pixels; Settings and About use 600.
+across large desktop windows. Home, Learning, Statistics, and Settings use a
+maximum width of 720 logical pixels; About uses 600.
 
 ## Home screen
 
 `HomeScreen` requests `SessionOverview` values when it is created. It displays
-one card per `SessionType`, including the new count, review count, and one
+one card per `SessionType` that the active session profile shows (a hidden type
+stays visible while one of its sessions is in progress), including the new count, review count, and one
+contextual action. When the profile hides every session type, Home shows a
+message pointing to Settings → Sessions instead of the cards. Each card has one
 contextual action:
 
 - `Start new session` when no resumable session exists;
@@ -94,8 +99,9 @@ operation is running to prevent duplicate submissions.
 
 ## Statistics
 
-`StatisticsScreen` loads today’s and all-time session and exercise aggregates
-in parallel. The four controller calls use independent SQLite read transactions; they do not
+`StatisticsScreen` loads today’s and all-time session and exercise aggregates,
+progress counts by exercise type, and the daily streak in parallel. These
+controller calls use independent SQLite read transactions; they do not
 form one strict shared database snapshot. This is acceptable for the MVP, but a
 single repository operation would be required if cross-aggregate snapshot
 consistency became necessary.
@@ -109,13 +115,20 @@ The screen displays:
 - recorded answers by grade.
 
 An empty history produces zero-valued metrics. Pull-to-refresh repeats the
-queries, as does returning to the Statistics tab. The current Today query starts
-at local midnight and ends 24 hours later; this is not necessarily the next
-local midnight on a daylight-saving transition day.
+queries, as does returning to the Statistics tab. The Today query covers the
+current learning day, from the configured day start (04:00 by default) to the
+same local time on the next calendar date.
 
 ## Settings and About
 
-Settings is intentionally a placeholder for the MVP. It links to `AboutScreen`,
+Settings has two tabs. General selects the theme and the time at which a
+learning day starts, resets all progress, and saves or restores a database
+backup. Sessions selects the bank's session profile and lists its values: the
+review limit, then each session type (enabled on Home, new exercises per
+session). Preset profiles only display their values; the Custom profile edits
+them and can be restored to the bank's values. Restoring
+an older backup migrates it, learning content included, before replacing the
+active database. An About button beside the tabs opens `AboutScreen`,
 which presents application information and opens `https://psitta.net` and the
 GitHub repository in an external application. Link failures are caught and
 shown in a dialog whose message, URI, and caught exception are selectable.
@@ -150,10 +163,18 @@ A type/value mismatch is invalid application data and throws `StateError`.
 
 ### Media resolution
 
-HTML may refer to stored media with `media://<sha256>`. `MediaResolver` parses
+HTML may refer to stored media with `psitta://media/<sha256>`. `MediaResolver` parses
 the fragment, finds `src` and `poster` attributes, asks `ContentController` for
-the corresponding media record, and replaces the internal reference with a
-local file URI.
+the local file of each media, and replaces the internal reference with a file
+URI. It only rewrites HTML: it does not read files or the database.
+
+Media files are read from one persistent directory,
+`<application support>/media/<sha256>.<ext>`, next to `psitta.db`. `MediaStore`
+manages it. Bundled audio also stays in the application's Flutter assets, and its
+media record has an `asset://` path. On first use, `MediaStore` copies the asset
+into the directory, after checking its SHA-256. It checks an existing file once
+per run and copies the asset again if the file is damaged. The directory only
+holds media that were already played.
 
 Only simple `src` and `poster` attributes are supported. URI-list attributes
 such as `srcset` are intentionally not resolved, and a missing media hash is an
@@ -193,7 +214,6 @@ Audio and external-link errors have their own selectable presentation.
 
 ## Current limits
 
-- Settings contains no configurable values in the MVP.
 - Card transitions have no animation.
 - The audio row has a fixed 160-pixel slider and is not yet adapted for very
   narrow layouts.
@@ -203,5 +223,5 @@ Audio and external-link errors have their own selectable presentation.
   because persistence uses native SQLite and `dart:io`. The build workflow
   generates Windows, macOS and iOS wrappers; successful compilation and manual
   device validation are tracked separately. See [native builds](../../releases/builds.md).
-- Audio playback is implemented, but the frozen corpus has no audio assets
-  and the application does not synthesize speech.
+- Audio comes only from the bundled, pre-generated files; the application does
+  not synthesize speech.

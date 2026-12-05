@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/exercise/sentence_exercise.dart';
 import 'package:psitta/domain/exercise/word_exercise.dart';
 import 'package:psitta/domain/exercise/character_exercise.dart';
@@ -22,7 +23,7 @@ class Session {
   Exercise get currentExercise =>
       _scheduler.currentExercise ?? (throw StateError('No current exercise'));
 
-  int getCurrentContentId() => currentExercise.getContentId();
+  ContentId getCurrentContentId() => currentExercise.getContentId();
 
   bool get currentExerciseHasPreviewInterval =>
       currentExercise.hasMeaningfulPreviewInterval;
@@ -35,6 +36,8 @@ class Session {
     required List<Exercise> exercises,
     required SessionType sessionType,
     required this.config,
+    required LearningBankId bankId,
+    required CommitUid commitUid,
     SessionResult? existingSessionResult,
   }) : _scheduler = SessionScheduler(exercises) {
     _initSession(sessionType);
@@ -45,9 +48,17 @@ class Session {
           "The given SessionType must match the SessionType of the given SessionResult",
         );
       }
+      if (existingSessionResult.bankId != bankId ||
+          existingSessionResult.commitUid != commitUid) {
+        throw ArgumentError('Session context does not match existing result');
+      }
       _intermediateResult = existingSessionResult;
     } else {
-      _intermediateResult = SessionResult(sessionType: sessionType);
+      _intermediateResult = SessionResult(
+        sessionType: sessionType,
+        bankId: bankId,
+        commitUid: commitUid,
+      );
     }
   }
 

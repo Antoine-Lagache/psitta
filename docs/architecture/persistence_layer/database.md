@@ -4,37 +4,40 @@
 
 ## Purpose
 
-The SQLite schema stores learning content, exercise progression, answer
-history, session statistics, and the snapshot required to resume an unfinished
-session.
+The SQLite schema stores the learning banks, the local media catalog, learner
+progression, answer history, session statistics, and the snapshot required to
+resume an unfinished session.
 
 ```mermaid
 flowchart TD
-    CONTENT["Content and media"] --> EXERCISES["Word or sentence exercises"]
-    SENTENCES["Sentence groups and state"] --> EXERCISES
-    EXERCISES --> HISTORY["Answer history"]
-    EXERCISES --> SESSION["Session result and resume snapshot"]
+    BANK["Learning bank and frozen commits"] --> CHANGES["Bank changes: content, sentences, exercises, session profiles"]
+    BANK --> PROGRESS["Exercise progress and FSRS state"]
+    CHANGES --> PROGRESS
+    PROGRESS --> HISTORY["Answer history"]
+    PROGRESS --> SESSION["Session result and resume snapshot"]
 ```
 
 This is an aggregate view rather than a table-level entity diagram. The
-version 3 schema is normalized across the following tables.
+version 3 schema is described table by table in the
+[0.3 schema](../database_schema_v0.3.md).
 
 ## Schema areas
 
 | Area | Tables | Role |
 |---|---|---|
-| Exercise | `exercise`, `srs_state`, `word_exercise`, `sentence_exercise` | Stable identity, subtype data, and one SRS state per exercise |
-| Sentence | `sentence_group`, `sentence_instance`, `sentence_state` | Group structure, content references, and per-sentence progress |
-| Content | `content`, `field_definition`, `field_value`, `media` | Ordered typed fields and local media metadata |
-| History | `exercise_history` | Immutable submitted-answer events, optionally tied to a sentence instance |
+| Bank | `learning_bank`, `bank_commit`, `bank_change` | Installed banks, their commit chain, and the editorial changes (JSON payloads) |
+| Media | `media` | Local catalog of media files, identified by SHA-256 |
+| Progress | `exercise_progress`, `srs_state`, `sentence_instance_progress` | One local progression per bank exercise, its FSRS card, and per-sentence state |
+| History | `exercise_history` | Immutable submitted-answer events, optionally tied to a sentence change |
 | Session | `session_result`, `session_result_status_count`, `active_session_exercise` | Aggregate statistics and unfinished-session snapshots |
+| Preferences | `app_setting` | Global key/value settings and the daily streak |
 
-The repository model expects each `exercise` to have one `srs_state` row and
-exactly one subtype row. Primary keys prevent duplicate rows of either kind,
-but SQLite does not enforce their required existence or subtype exclusivity. A
-`word_exercise` points directly to content. A `sentence_exercise` points to one
-unique sentence group, whose instances each point to content and own one
-`sentence_state`.
+Learning content lives only in `bank_change`. Each `exercise_progress` row
+points to the exact change that defines its exercise, and the repository
+expects it to own exactly one `srs_state` row. SQLite enforces the references
+but not that required existence. Business rules on commits and changes, such as
+one change per entity and per commit, are validated in Dart rather than by SQL
+constraints.
 
 ## Persistent and reconstructed state
 
@@ -48,7 +51,7 @@ does not serialize an in-memory object graph.
   edge cases. `due` is always present; `last_review` is null until the first
   answer.
 - Normal exercise loading derives `newExercise` versus `toReview` from the
-  existence of answer history.
+  FSRS `last_review`, which stays null until the first answer.
 - An unfinished session stores its exact per-exercise status and remaining
   sentence `trainingCount` in `active_session_exercise`.
 - `Session` and `SessionScheduler` instances are reconstructed in memory and
@@ -61,13 +64,11 @@ Foreign keys are enabled for every native connection by
 `PsittaSqliteOpenFactory`, because SQLite's foreign-key setting belongs to a
 connection rather than to the database file.
 
-Owned rows generally use `ON DELETE CASCADE`, including SRS state, subtype rows,
-exercise history, sentence instances and state, session status counts, and
-active-session snapshots. Content and media references are shared references
-and do not cascade from the referencing exercise or field.
-
-The database also enforces that one sentence group is associated with at most
-one `sentence_exercise` through a unique constraint.
+Learner rows cascade from their owner: deleting a bank removes its progress and
+sessions, and deleting a progression removes its FSRS state, sentence progress,
+history, and snapshot rows. References to editorial changes and commits use
+`ON DELETE RESTRICT`, so a change still used by progress, history, or a session
+cannot be deleted. Media rows are shared by hash and never cascade.
 
 ## Opening and migration
 
@@ -92,14 +93,28 @@ converts all retained history grades to the four FSRS rating codes. This keeps
 the Psitta 0.2.0 data migration in one versioned, atomic step. The runner
 applies each migration in a transaction and advances `user_version` atomically.
 The project uses one migration file/class for each database schema version;
-all schema and data changes required by a version belong in that migration.
-V2 covers Psitta 0.2.0, and there is no V3 migration at present. A future
-schema-changing version will receive the next migration file. Future schema
-changes must be added as new ordered migrations rather than by editing
-databases that may already exist.
+all schema changes required by a version belong in that migration. V2 covers
+Psitta 0.2.0. V3 creates the 0.3 bank, media and progress schema, identical to
+`docs/architecture/database_schema_v0.3.sql` (a test compares them), and keeps
+0.2 learner data under the `legacy_` prefix. The separate v0.3 content
+migration runs after schema migration because it must read the packaged
+release data. In one transaction, before the app services are created, it
+matches legacy exercises to the v0.3 corpus, drops the legacy tables, installs
+the frozen bank root and attaches the learner's progress. The startup screen
+explains the wait while it runs. Its thousands of rows are written with
+`executeBatch`: one round trip to the SQLite isolate per row would make it last
+tens of seconds on the UI isolate. See the
+[0.3 schema](../database_schema_v0.3.md) for the matching rules.
 
-Initial release content is built into a bundled database using this same migration
-registry and the release importer. See [bundled database generation](../../content/bundled_database.md)
-for regeneration, installation recovery, and future schema/content updates.
-`AppDependencies` retains the transactional importer only as a recovery path for
-an existing empty database. Development sample seeding is separate and explicit.
+A migration is frozen once a Psitta release containing it has been published,
+because learner databases may already be at that version: later schema changes
+must then be added as a new ordered migration. Until that release, the migration
+of the version under development (currently V3, for 0.3) may still be edited
+directly; regenerate the bundled snapshot after each change. Each published
+release also adds a frozen schema fixture under `assets/database/history/`.
+
+Initial v0.3 release content is built into a bundled database using this same
+migration registry and the release importer. See
+[bundled database generation](../../content/bundled_database.md) for
+regeneration, installation recovery, and future schema/content updates.
+

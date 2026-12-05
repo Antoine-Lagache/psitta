@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,12 +23,10 @@ void main() {
       ..addFont(rootBundle.load('assets/fonts/NotoSansJP-Bold.otf'));
     await fonts.load();
     final content = Content(
-      id: 1,
+      id: ContentId((CommitUid('test'), 1)),
       fields: [
         Field(
-          id: 1,
           definition: FieldDefinition(
-            id: 1,
             valueType: FieldValueType.html,
             side: FieldSide.back,
           ),

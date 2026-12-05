@@ -18,6 +18,7 @@ flowchart TD
     SESSION --> REPOSITORIES["Session and Exercise repositories"]
     SESSION --> CONTENT["ContentController"]
     CONTENT --> CONTENT_REPOS["Content and Media repositories"]
+    CONTENT --> STORE["MediaStore"]
     STATS["StatisticController"] --> STAT_REPOS["Session and History repositories"]
 ```
 
@@ -38,14 +39,20 @@ application workflow for:
 - pausing or ending the session;
 - persisting progression after each accepted answer.
 
-Exercise limits and SRS parameters currently come from the default `SRSConfig`
+When a session starts, the controller reads the bank's active session profile:
+it sets the new-exercise and review limits, and hides the session types the
+profile disables (a type stays visible while one of its sessions is active). A
+session already started keeps its values after a profile change. Starting or
+resuming a session also reads the global day start, which decides when an
+answer completes an exercise. SRS parameters come from the default `SRSConfig`
 owned by the controller.
 
 ### `ContentController`
 
-`ContentController` loads renderable `Content` by identifier and resolves
-`Media` by SHA-256. It is used both by session workflows and by the UI media
-resolver.
+`ContentController` loads renderable `Content` by identifier. It also returns
+the local file of a media by SHA-256: it reads the `Media` record from
+`MediaRepository`, then asks `MediaStore` for the file. It is used both by
+session workflows and by the UI media resolver.
 
 ### `StatisticController`
 
@@ -53,7 +60,15 @@ resolver.
 answer history. It exposes session-level and exercise-level aggregates, with
 optional half-open date ranges. Session aggregates include completed results
 only; answer aggregates use every persisted history entry, including answers
-recorded before an early end or pause.
+recorded before an early end or pause. The Today range is the current learning
+day, which begins at the day start read from `AppSettingRepository`.
+
+### `DailyStreakController` and `SettingsController`
+
+`DailyStreakController` dates each activity with the learning day of that
+moment; a later change of the day start does not recompute recorded days.
+`SettingsController` gives the settings screen typed access to the global
+settings (theme, day start) and to the bank's session profiles.
 
 ---
 

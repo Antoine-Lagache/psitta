@@ -1,3 +1,4 @@
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'package:psitta/domain/answer/exercise_answer.dart';
 import 'package:psitta/domain/exercise/exercise_status.dart';
 import 'package:psitta/domain/exercise/exercise_resume.dart';
@@ -14,28 +15,53 @@ export 'package:psitta/domain/srs/srs_state.dart';
 
 /// Base runtime model that coordinates intra-session status and SRS state.
 abstract class Exercise {
-  final int id;
+  /// Stable local identity of the learner's progression.
+  final ExerciseProgressId id;
+
+  /// Exact editorial definition; corrections can change this without losing progress.
+  final ExerciseId exerciseId;
   ExerciseStatus status;
 
-  SRSState srsState;
+  SRSState _srsState;
+  SRSState get srsState => _srsState;
+
+  set srsState(SRSState value) {
+    if (value.exerciseId != id) {
+      throw ArgumentError('SRS state must belong to this progression');
+    }
+    _srsState = value;
+  }
 
   /// Answer events created since this exercise was loaded or last persisted.
   List<ExerciseHistoryEntry> newHistoryEntry;
 
   /// Number of successful in-session practice answers still required.
-  int trainingCount;
+  int _trainingCount;
+  int get trainingCount => _trainingCount;
+
+  set trainingCount(int value) {
+    if (value < 0 || value > trainingCountMax) {
+      throw ArgumentError('Training count must be between 0 and its configured maximum');
+    }
+    _trainingCount = value;
+  }
 
   /// Number of practice answers configured for a new session.
   final int trainingCountMax;
 
   Exercise({
     required this.id,
+    required this.exerciseId,
     required this.status,
-    required this.srsState,
+    required SRSState srsState,
     this.trainingCountMax = 0,
     int? trainingCount,
-  }) : trainingCount = trainingCount ?? trainingCountMax,
+  }) : _srsState = srsState,
+       _trainingCount = trainingCount ?? trainingCountMax,
        newHistoryEntry = [] {
+    if (srsState.exerciseId != id) {
+      throw ArgumentError('SRS state must belong to this progression');
+    }
     if (trainingCountMax < 0 ||
         this.trainingCount < 0 ||
         this.trainingCount > trainingCountMax) {
@@ -44,7 +70,7 @@ abstract class Exercise {
   }
 
   /// Returns the identifier used by the application layer to load the content.
-  int getContentId();
+  ContentId getContentId();
 
   /// Captures the transient state required to pause and resume a session.
   ExerciseResume getResume() =>
@@ -71,14 +97,8 @@ abstract class Exercise {
 
     srsState.applyAnswer(answer, config.fsrsScheduler);
 
-    DateTime nextDay = DateTime(
-      answer.at.year,
-      answer.at.month,
-      answer.at.day,
-    ).add(config.dayBoundary);
-    if (!nextDay.isAfter(answer.at)) {
-      nextDay = nextDay.add(const Duration(days: 1));
-    }
+    // Start of the next learning day, in the device's local time.
+    final nextDay = config.dayStart.rangeOf(answer.at.toLocal()).end;
 
     if (answer.at.add(srsState.interval).isAfter(nextDay) && !srsState.isInLearning) {
       status = ExerciseStatus.completed;

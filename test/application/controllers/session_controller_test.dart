@@ -1,4 +1,8 @@
+import 'package:psitta/infrastructure/persistence/repositories/learning_bank_repository.dart';
+import 'package:psitta/domain/identity/entity_id.dart';
 import 'dart:async';
+import 'dart:io';
+import 'package:psitta/infrastructure/media/media_store.dart';
 
 import 'package:psitta/application/controllers/content_controller.dart';
 import 'package:psitta/application/controllers/session_controller.dart';
@@ -15,14 +19,20 @@ import 'package:psitta/infrastructure/persistence/repositories/exercise_history_
 import 'package:psitta/infrastructure/persistence/repositories/exercise_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/media_repository.dart';
 import 'package:psitta/infrastructure/persistence/repositories/session_repository.dart';
+import 'package:psitta/infrastructure/persistence/repositories/session_profile_repository.dart';
+import 'package:psitta/domain/learning_bank/session_profile.dart';
+import 'package:psitta/domain/time/day_start.dart';
+import 'package:psitta/infrastructure/persistence/repositories/app_setting_repository.dart';
 import 'package:sqlite_async/sqlite_async.dart' as sqlite;
 import 'package:test/test.dart';
 
 import '../../infrastructure/persistence/support/persistence_test_database.dart';
+import '../../infrastructure/persistence/support/bank_fixture.dart';
 import '../../support/srs_state_fixtures.dart';
 
 void main() {
   late PersistenceTestDatabase testDatabase;
+  late BankFixture bank;
   late sqlite.SqliteDatabase database;
   late ExerciseRepository exerciseRepository;
   late SessionRepository sessionRepository;
@@ -30,8 +40,10 @@ void main() {
   late Duration elapsed;
 
   setUp(() async {
-    testDatabase = await PersistenceTestDatabase.create();
+    testDatabase = await PersistenceTestDatabase.createTarget();
     database = testDatabase.database;
+    bank = BankFixture(database);
+    await bank.initialize();
     exerciseRepository = ExerciseRepository(database);
     sessionRepository = SessionRepository(
       database,
@@ -47,13 +59,22 @@ void main() {
     SessionRepository? sessions,
     DateTime Function()? clock,
     Duration Function()? elapsedClock,
+    SessionProfileRepository? profiles,
+    AppSettingRepository? settings,
   }) {
     return SessionController(
+      profileRepository: profiles,
+      appSettingRepository: settings,
+      learningBankRepository: LearningBankRepository(database),
       sessionRepository: sessions ?? sessionRepository,
       exerciseRepository: exerciseRepository,
       contentController: ContentController(
         contentRepository: ContentRepository(database),
         mediaRepository: MediaRepository(database),
+        mediaStore: MediaStore(
+          Directory.systemTemp,
+          loadAsset: (_) => throw UnimplementedError(),
+        ),
       ),
       config: SRSConfig(newCount: 10, reviewCount: 10),
       now: clock ?? () => now,
@@ -61,21 +82,59 @@ void main() {
     );
   }
 
-  Future<int> createWordExercise() async {
-    final contentId = await testDatabase.insertContent();
-    return exerciseRepository.createWordExercise(contentId);
-  }
+  Future<ExerciseProgressId> createWordExercise() => bank.addExercise('word');
 
-  Future<int> createCharacterExercise() async {
-    final contentId = await testDatabase.insertContent();
-    return exerciseRepository.createCharacterExercise(contentId);
-  }
+  Future<ExerciseProgressId> createCharacterExercise() => bank.addExercise('character');
 
   SessionOverview overviewOf(List<SessionOverview> overviews, SessionType sessionType) {
     return overviews.singleWhere((overview) => overview.sessionType == sessionType);
   }
 
   group('SessionController', () {
+    test('applies the active profile limits and hides its session types', () async {
+      for (var i = 0; i < 3; i++) {
+        await createWordExercise();
+      }
+      await createCharacterExercise();
+      await bank.addCustomProfile(
+        SessionProfileValues.defaults.copyWith(
+          newCounts: {'word': 2},
+          hiddenExerciseTypes: {'character'},
+        ),
+      );
+      final controller = createController(profiles: SessionProfileRepository(database));
+
+      final overviews = await controller.getSessionOverviews();
+      expect(overviews.map((overview) => overview.sessionType), [
+        SessionType.wordSession,
+        SessionType.sentenceSession,
+      ]);
+      expect(overviews.first.newExerciseCount, 2);
+      expect(
+        await controller.startNewSession(SessionType.wordSession),
+        StartSessionResult.started,
+      );
+      expect(controller.remainingExerciseCount, 2);
+    });
+
+    test('started and resumed sessions use the configured day start', () async {
+      await createWordExercise();
+      final settings = AppSettingRepository(database);
+      await settings.setDayStart(const DayStart(hour: 6, minute: 30));
+      final controller = createController(settings: settings);
+
+      expect(
+        await controller.startNewSession(SessionType.wordSession),
+        StartSessionResult.started,
+      );
+      expect(controller.config.dayStart, const DayStart(hour: 6, minute: 30));
+
+      await controller.pauseSession();
+      await settings.setDayStart(const DayStart(hour: 2, minute: 0));
+      expect(await controller.resumeActiveSession(SessionType.wordSession), isTrue);
+      expect(controller.config.dayStart, const DayStart(hour: 2, minute: 0));
+    });
+
     test('does not persist an empty session', () async {
       final controller = createController();
 
@@ -110,7 +169,7 @@ void main() {
     test(
       'builds limited overviews with a fresh timestamp for each session type',
       () async {
-        final exerciseIds = <int>[];
+        final exerciseIds = <ExerciseProgressId>[];
         for (var index = 0; index < 12; index++) {
           exerciseIds.add(await createWordExercise());
         }
@@ -118,7 +177,7 @@ void main() {
         final dueExercise =
             await exerciseRepository.getById(exerciseIds.first) as WordExercise;
         dueExercise.srsState = reviewSrsState(
-          exerciseId: dueExercise.id,
+          exerciseId: dueExercise.id.value,
           interval: const Duration(days: 1),
           lastReview: now.subtract(const Duration(days: 2)),
         );
@@ -175,7 +234,7 @@ void main() {
         exercise.status = status;
         if (status == ExerciseStatus.learning || status == ExerciseStatus.relearning) {
           exercise.srsState = learningSrsState(
-            exerciseId: exercise.id,
+            exerciseId: exercise.id.value,
             interval: const Duration(minutes: 1),
             lastReview: now,
             relearning: status == ExerciseStatus.relearning,
@@ -188,6 +247,8 @@ void main() {
         exercises: exercises,
         sessionType: SessionType.wordSession,
         config: SRSConfig(),
+        bankId: bank.bankId,
+        commitUid: bank.root,
       );
       session.beginSession(now);
       session.intermediateResult.id = await sessionRepository.save(session);

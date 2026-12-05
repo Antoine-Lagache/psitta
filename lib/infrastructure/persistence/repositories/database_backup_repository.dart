@@ -1,3 +1,4 @@
+import 'package:psitta/infrastructure/persistence/dao/database_snapshot_dao.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,7 +11,17 @@ class DatabaseBackupRepository {
   final sqlite.SqliteDatabase database;
   final MigrationRunner migrationRunner;
 
-  DatabaseBackupRepository(this.database, {required this.migrationRunner});
+  /// Brings a migrated backup's content up to date, such as installing the
+  /// current bank and attaching 0.1/0.2 progress, before it is compared with
+  /// the active database.
+  final Future<void> Function(sqlite.SqliteDatabase backup)? prepareContent;
+  final _snapshots = DatabaseSnapshotDao();
+
+  DatabaseBackupRepository(
+    this.database, {
+    required this.migrationRunner,
+    this.prepareContent,
+  });
 
   int get schemaVersion => migrationRunner.latestVersion;
 
@@ -20,9 +31,7 @@ class DatabaseBackupRepository {
       '${Directory.systemTemp.path}/psitta-backup-${DateTime.now().microsecondsSinceEpoch}.db',
     );
     try {
-      await database.writeLock((tx) async {
-        await tx.execute('VACUUM INTO ?', [snapshot.path]);
-      });
+      await database.writeLock((tx) => _snapshots.vacuumInto(tx, snapshot.path));
       return await snapshot.readAsBytes();
     } finally {
       if (await snapshot.exists()) await snapshot.delete();
@@ -64,51 +73,21 @@ class DatabaseBackupRepository {
         }
         await _prepareBackupDatabase(backup, version);
         await _validateCompatibleSchema(backup);
-        final order = await _dependencyOrder(backup);
         // Materialize the validated snapshot before touching the active database.
-        final rows = <String, List<Map<String, dynamic>>>{};
-        for (final table in order) {
-          rows[table] = await backup.getAll('SELECT * FROM ${_quoteIdentifier(table)}');
-        }
-        await database.writeTransaction((tx) async {
-          for (final table in order.reversed) {
-            await tx.execute('DELETE FROM ${_quoteIdentifier(table)}');
-          }
-          for (final table in order) {
-            for (final row in rows[table]!) {
-              final columns = row.keys.map(_quoteIdentifier).join(', ');
-              final placeholders = List.filled(row.length, '?').join(', ');
-              await tx.execute(
-                'INSERT INTO ${_quoteIdentifier(table)} ($columns) VALUES ($placeholders)',
-                row.values.toList(),
-              );
-            }
-          }
-          final errors = await tx.getAll('PRAGMA foreign_key_check');
-          if (errors.isNotEmpty) {
-            throw const FormatException('The backup contains invalid references.');
-          }
+        final rows = await backup.readTransaction((tx) async {
+          final dependencies = await _snapshots.getTableDependencies(tx);
+          final order = _dependencyOrder(dependencies);
+          return {for (final table in order) table: await _snapshots.getRows(tx, table)};
         });
+        await database.writeTransaction((tx) => _snapshots.replaceRows(tx, rows));
       } finally {
         await backup.close();
       }
     });
   }
 
-  /// Parent tables precede children. Cyclic schemas are explicitly unsupported.
-  Future<List<String>> _dependencyOrder(sqlite.SqliteDatabase source) async {
-    final tables = await source.getAll(
-      "SELECT name FROM sqlite_master WHERE type = 'table' "
-      "AND name NOT LIKE 'sqlite_%' ORDER BY name",
-    );
-    final pending = <String, Set<String>>{};
-    for (final table in tables) {
-      final name = table['name'] as String;
-      final keys = await source.getAll(
-        'PRAGMA foreign_key_list(${_quoteIdentifier(name)})',
-      );
-      pending[name] = keys.map((key) => key['table'] as String).toSet();
-    }
+  /// Parent tables precede children; self-references are deferred on restore.
+  List<String> _dependencyOrder(Map<String, Set<String>> pending) {
     final ordered = <String>[];
     while (pending.isNotEmpty) {
       final ready = pending.keys.where((name) => pending[name]!.isEmpty).toList();
@@ -129,13 +108,11 @@ class DatabaseBackupRepository {
   }
 
   Future<int> _readAndValidateVersion(sqlite.SqliteDatabase backup) async {
-    final integrity = await backup.get('PRAGMA integrity_check');
-    if (integrity['integrity_check'] != 'ok') {
+    if (!await backup.readTransaction(_snapshots.isIntegrityValid)) {
       throw const FormatException('The selected SQLite database is corrupted.');
     }
 
-    final result = await backup.get('PRAGMA user_version');
-    final version = result['user_version'] as int;
+    final version = await backup.readTransaction(_snapshots.getUserVersion);
     if (version > schemaVersion) {
       throw UnsupportedError(
         'This backup comes from a newer Psitta database version ($version). '
@@ -155,21 +132,21 @@ class DatabaseBackupRepository {
     if (originalVersion < schemaVersion) {
       await migrationRunner.migrate(backup);
     }
-    final migratedVersion = await backup.get('PRAGMA user_version');
-    if (migratedVersion['user_version'] != schemaVersion) {
+    await prepareContent?.call(backup);
+    final migratedVersion = await backup.readTransaction(_snapshots.getUserVersion);
+    if (migratedVersion != schemaVersion) {
       throw FormatException(
         'The backup could not be migrated to database version $schemaVersion.',
       );
     }
-    final foreignKeyErrors = await backup.getAll('PRAGMA foreign_key_check');
-    if (foreignKeyErrors.isNotEmpty) {
+    if (!await backup.readTransaction(_snapshots.areForeignKeysValid)) {
       throw const FormatException('The backup contains invalid database references.');
     }
   }
 
   Future<void> _validateCompatibleSchema(sqlite.SqliteDatabase backup) async {
-    final currentSchema = await _readTableSchema(database);
-    final backupSchema = await _readTableSchema(backup);
+    final currentSchema = await database.readTransaction(_snapshots.getSchema);
+    final backupSchema = await backup.readTransaction(_snapshots.getSchema);
     if (currentSchema.length != backupSchema.length ||
         currentSchema.keys.toSet().difference(backupSchema.keys.toSet()).isNotEmpty ||
         backupSchema.keys.toSet().difference(currentSchema.keys.toSet()).isNotEmpty) {
@@ -182,18 +159,6 @@ class DatabaseBackupRepository {
         throw FormatException('The backup has an incompatible "$table" table.');
       }
     }
-  }
-
-  Future<Map<String, List<String>>> _readTableSchema(sqlite.SqliteDatabase source) async {
-    final objects = await source.getAll(
-      "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL "
-      "AND name NOT LIKE 'sqlite_%' ORDER BY type, name",
-    );
-    final result = <String, List<String>>{};
-    for (final object in objects) {
-      result['${object['type']}:${object['name']}'] = [object['sql'] as String];
-    }
-    return result;
   }
 
   bool _sameList(List<String> left, List<String> right) {
@@ -228,6 +193,4 @@ class DatabaseBackupRepository {
       await directory.delete(recursive: true);
     }
   }
-
-  String _quoteIdentifier(String identifier) => '"${identifier.replaceAll('"', '""')}"';
 }

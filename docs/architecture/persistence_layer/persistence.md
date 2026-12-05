@@ -18,7 +18,6 @@ flowchart TD
     APP["Application"] --> REPOSITORIES["Repositories"]
     REPOSITORIES --> DAOS["DAOs"]
     REPOSITORIES --> MAPPERS["Mappers"]
-    SEEDER["Debug data seeder"] --> DAOS
     DAOS --> DB[(SQLite)]
     MAPPERS <--> MODELS["Domain and Application models"]
 ```
@@ -60,25 +59,14 @@ configuration, schema migrations, and access to the shared
 
 See [SQLite database](database.md).
 
-### Development data
+### Release content
 
-`DevelopmentDataSeeder` populates an empty database with synthetic word and
-sentence exercises that exercise plain text, escaped special characters, HTML,
-line breaks, a local image, resolved `media://` HTML, and local WAV playback.
-It exists to validate the rendering and learning flows without coupling tests
-to Japanese production content.
-
-Normal application startup does not invoke this seeder; tests or an explicit
-development setup can use it against a separate empty database. It first
-checks for any exercise and does nothing when one exists. A second check inside
-the write transaction prevents duplicate insertion if two seed attempts race.
-Database rows are inserted atomically; generated media files are created before
-that transaction and are not rolled back with SQLite.
-
-Debug and release builds install the frozen corpus from the bundled database
-on first launch. An existing populated database is preserved. See
+A fresh installation copies the bundled database, which already contains the
+frozen v0.3 bank. An existing database is never replaced: if it has no bank, or
+still holds 0.1/0.2 learner data under the `legacy_` prefix,
+`ReleaseContentMigration` installs the bank and carries the progress over. See
 [bundled database generation](../../content/bundled_database.md) for the snapshot,
-recovery importer, and future content migrations.
+content migration, and future content updates.
 
 ---
 
@@ -127,7 +115,6 @@ the Flutter web target.
 infrastructure/persistence/
 ├── database/
 ├── dao/
-├── development/
 ├── mappers/
 ├── models/
 ├── release/

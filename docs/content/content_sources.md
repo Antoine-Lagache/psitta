@@ -11,6 +11,7 @@ CC BY-SA 4.0; the underlying Tatoeba sentences retain their CC BY 2.0 FR license
 | Tatoeba and its contributors | Direct Japanese-English sentence pairs | CC BY 2.0 France; attribution and license URL in the shared notice |
 | OpenJLPT | N5/N4 vocabulary selection; grammar files also recorded in the source downloads | CC BY-SA 4.0; upstream attribution summarized; shared full license bundled |
 | Jonathan Waller's JLPT Resources | Upstream source of OpenJLPT vocabulary/level lists | CC BY, as recorded in OpenJLPT's NOTICE; preserve credit and source link |
+| AivisSpeech voice 阿井田 茂 (古山キリヲ) | Model used to generate the 4,905 bundled Japanese audio files | ACML 1.0; credit in the shared notice, Japanese license text bundled |
 
 OpenJLPT's recommended short attribution is used, including its upstream
 credits (Jonathan Waller, JMdict/KANJIDIC2 and Tatoeba). Its full NOTICE is not
@@ -18,6 +19,22 @@ required to be copied. KanjiVG is used only on OpenJLPT's website and is not
 included in Psitta: its credit and CC BY-SA 3.0 reference have been removed.
 JLPT levels are unofficial classifications. The frozen display meanings come
 from JMdict, and sentence texts from Tatoeba.
+
+## Audio
+
+The audio files are synthetic speech generated offline in `psitta-content`
+with AivisSpeech Engine 1.2.0 and the voice model 阿井田 茂, style ノーマル,
+created and voiced by 古山キリヲ. The model is licensed under the Aivis Common
+Model License (ACML) 1.0. ACML makes credit optional and requires its text only
+when the model itself is distributed. Psitta distributes generated audio, not
+the model, but credits the voice and bundles the license, like the other
+sources. `AIVIS_ACML_1.0.txt` is an exact copy of the official Japanese text,
+with its source URL, repository commit and retrieval date. The notice states
+that the voice is synthetic and not official content of its author, as ACML
+asks. The bundled manifest records the generator, voice and encoding.
+
+- Voice model: https://hub.aivis-project.com/aivm-models/47e53151-a378-46f3-abee-ce13aa07feb1
+- ACML 1.0: https://github.com/Aivis-Project/ACML/blob/master/ACML-1.0.md
 
 ## Source records
 
@@ -55,9 +72,9 @@ text is preserved, including sections concerning other EDRDG dictionaries.
 
 ## Attribution in the application
 
-Settings → About Psitta opens Flutter's license viewer. There is one corpus
+Settings → About → Sources and licenses opens Flutter's license viewer. There is one corpus
 entry, containing `CONTENT_NOTICES.txt`, one copy of the shared CC BY-SA 4.0
-text and the EDRDG statement. The lengthy JMdict documentation remains packaged
+text, the EDRDG statement and the ACML 1.0 text. The lengthy JMdict documentation remains packaged
 but is not appended to the license viewer; its official URL is in the notice.
 Tatoeba's attribution and CC BY 2.0 France URL remain in the shared notice;
 a separate copy of that legal code is optional (section 4(a) permits a URI).

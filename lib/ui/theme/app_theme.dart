@@ -1,6 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:psitta/domain/srs/grade.dart';
 
 enum AppThemeVariant { light, dark, psitta }
+
+/// Pale grade colours, tuned for each theme while keeping one hue per grade.
+@immutable
+final class GradeColors extends ThemeExtension<GradeColors> {
+  final Map<Grade, (Color background, Color foreground)> colors;
+
+  const GradeColors(this.colors);
+
+  static const light = GradeColors({
+    Grade.again: (Color(0xFFF7DAD7), Color(0xFF8C1D18)),
+    Grade.hard: (Color(0xFFF8EAC7), Color(0xFF6B4E00)),
+    Grade.good: (Color(0xFFD9EDDA), Color(0xFF1F5E27)),
+    Grade.easy: (Color(0xFFD8E5F6), Color(0xFF194A86)),
+  });
+
+  static const dark = GradeColors({
+    Grade.again: (Color(0xFF452624), Color(0xFFF2B8B4)),
+    Grade.hard: (Color(0xFF433A21), Color(0xFFEFD58E)),
+    Grade.good: (Color(0xFF243B27), Color(0xFFAFD8B3)),
+    Grade.easy: (Color(0xFF233349), Color(0xFFADC8EC)),
+  });
+
+  static const psitta = GradeColors({
+    Grade.again: (Color(0xFFF3DBD2), Color(0xFF8A2E1C)),
+    Grade.hard: (Color(0xFFF2E6C6), Color(0xFF66500F)),
+    Grade.good: (Color(0xFFDFE8D3), Color(0xFF3B5A2B)),
+    Grade.easy: (Color(0xFFDAE3E9), Color(0xFF2D4A63)),
+  });
+
+  Color background(Grade grade) => colors[grade]!.$1;
+
+  Color foreground(Grade grade) => colors[grade]!.$2;
+
+  @override
+  GradeColors copyWith({Map<Grade, (Color, Color)>? colors}) =>
+      GradeColors(colors ?? this.colors);
+
+  @override
+  GradeColors lerp(GradeColors? other, double t) {
+    if (other == null) return this;
+    return GradeColors({
+      for (final grade in Grade.values)
+        grade: (
+          Color.lerp(background(grade), other.background(grade), t)!,
+          Color.lerp(foreground(grade), other.foreground(grade), t)!,
+        ),
+    });
+  }
+}
 
 /// Builds one of the application colour themes.
 ThemeData buildAppTheme({AppThemeVariant variant = AppThemeVariant.light}) {
@@ -72,6 +122,13 @@ ThemeData buildAppTheme({AppThemeVariant variant = AppThemeVariant.light}) {
           )
         : null,
     filledButtonTheme: filledButtonTheme,
+    extensions: [
+      switch (variant) {
+        AppThemeVariant.light => GradeColors.light,
+        AppThemeVariant.dark => GradeColors.dark,
+        AppThemeVariant.psitta => GradeColors.psitta,
+      },
+    ],
     useMaterial3: true,
   );
 }

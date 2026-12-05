@@ -1,5 +1,6 @@
 /// Represents a media resource attached to content.
 class Media {
+  /// Local file-catalog ID; null before insertion.
   final int? id;
   final String path;
   final String mimeType;
