@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Psitta is an open-source Japanese study app for kana, vocabulary, related sentences and spaced repetition. Available for Android, Windows and Ubuntu.">
+<meta name="description" content="Psitta is an open-source Japanese study app for kana, vocabulary, related sentences and spaced repetition, with Japanese audio. Available for Android, Windows and Ubuntu.">
 <meta name="theme-color" content="#f6f5f0"><title>Psitta — Japanese kana, vocabulary and sentence practice</title>
 <link rel="icon" href="PSITTA_logo.png">
 <style>
@@ -33,6 +33,12 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
 .note{font-size:16px;line-height:1.75}
 .approach-grid{grid-template-columns:repeat(4,1fr)}
 .numbers{grid-template-columns:repeat(4,1fr)}
+/* Sample sentence audio in the hero card. Shown only when the script runs. */
+.listen{display:flex;align-items:center;gap:10px;margin:-6px auto 18px;padding:8px 20px 8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.listen:hover{border-color:var(--ink)}
+.listen svg{width:22px;height:22px;fill:var(--accent);flex:none}
+.listen.playing{border-color:var(--accent)}
+.listen[hidden]{display:none}
 @media(max-width:950px){.approach-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){.links{flex-wrap:wrap;justify-content:flex-end;gap:10px 15px}.hero{padding:36px 0}.numbers{grid-template-columns:repeat(2,1fr)}.numbers span:last-child{font-size:15px}.lede{font-size:22px}}
 </style>
@@ -40,36 +46,50 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
 <body><div class="wrap">
 <nav aria-label="Main navigation"><a class="brand" href="#"><img src="PSITTA_logo.png" alt="">Psitta</a><div class="links"><a href="about.html">About</a><a href="release-notes.html">Release notes</a><a href="https://github.com/Antoine-Lagache/psitta">GitHub ↗</a></div></nav>
 <main>
-<div class="hero"><div><div class="eyebrow">Japanese · Spaced repetition · Open source</div><h1>Psitta</h1><p class="lede">Build your vocabulary, practise with related sentences, and return to what you have learned. One study session at a time.</p><div class="buttons"><a class="button" href="#download">Get Psitta</a><a href="#approach">Explore the approach →</a></div><p class="small">For Android, Windows and Ubuntu. Your progress stays on your device.</p></div><div><div class="card"><div class="card-header"><span>SENTENCE PRACTICE</span><span>日本語 → English</span></div><div class="japanese" lang="ja"><ruby>猫<rt>ねこ</rt></ruby>が<ruby>好<rt>す</rt></ruby>きです。</div><p class="meaning">I like cats.</p><div class="card-bottom">One sentence. A shared structure. More ways to practise.</div></div><p class="caption">Illustration using a sentence from the corpus.<br>Not an app screenshot.</p></div></div>
+<div class="hero"><div><div class="eyebrow">Japanese · Spaced repetition · Open source</div><h1>Psitta</h1><p class="lede">Build your vocabulary, practise with related sentences, and return to what you have learned. One study session at a time.</p><div class="buttons"><a class="button" href="#download">Get Psitta</a><a href="#approach">Explore the approach →</a></div><p class="small">For Android, Windows and Ubuntu. Your progress stays on your device.</p></div><div><div class="card"><div class="card-header"><span>SENTENCE PRACTICE</span><span>日本語 → English</span></div><div class="japanese" lang="ja"><ruby>猫<rt>ねこ</rt></ruby>が<ruby>好<rt>す</rt></ruby>きです。</div><button class="listen" id="listen" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>Listen</button><audio id="sample-audio" preload="none"><source src="site/neko-ga-suki-desu.ogg" type="audio/ogg"><source src="site/neko-ga-suki-desu.mp3" type="audio/mpeg"></audio><p class="meaning">I like cats.</p><div class="card-bottom">One sentence. A shared structure. More ways to practise.</div></div><p class="caption">Illustration using a sentence and its audio from the corpus.<br>Not an app screenshot.</p></div></div>
 <div class="numbers" aria-label="Japanese corpus"><div><span class="number">1,297</span><span>vocabulary entries</span></div><div><span class="number">1,380</span><span>sentence groups</span></div><div><span class="number">3,452</span><span>Japanese sentences</span></div><div><span class="number">218</span><span>Kana exercises</span></div></div>
-<section id="approach"><div class="eyebrow">The approach</div><h2>Meet words. Practise patterns. Revisit.</h2><div class="grid approach-grid"><article class="step"><b>01 / VOCABULARY</b><h3>Start with a word</h3><p>Study Japanese words with their readings and English meanings. Furigana helps you read the kanji as you go.</p></article><article class="step"><b>02 / SENTENCES</b><h3>See the structure again</h3><p>Practise related sentences within a group. Each group shares a review schedule, while individual examples track their own exposure.</p></article><article class="step"><b>03 / REPETITION</b><h3>Build a routine</h3><p>Grade your answers, review when exercises become due, and resume unfinished sessions. Follow your activity with daily and overall statistics.</p></article><article class="step"><b>04 / KANA</b><h3>Read and write kana</h3><p>Practise hiragana and katakana with spaced repetition. Each character card asks you to read the kana and gives you space to practise writing it; example words help connect it to vocabulary.</p></article></div></section>
+<section id="approach"><div class="eyebrow">The approach</div><h2>Meet words. Practise patterns. Revisit.</h2><div class="grid approach-grid"><article class="step"><b>01 / VOCABULARY</b><h3>Start with a word</h3><p>Study Japanese words with their readings, English meanings and audio. Furigana helps you read the kanji as you go.</p></article><article class="step"><b>02 / SENTENCES</b><h3>See the structure again</h3><p>Practise related sentences within a group. Each group shares a review schedule, while individual examples track their own exposure.</p></article><article class="step"><b>03 / REPETITION</b><h3>Build a routine</h3><p>Grade your answers, review when exercises become due, and resume unfinished sessions. Follow your activity with daily and overall statistics.</p></article><article class="step"><b>04 / KANA</b><h3>Read and write kana</h3><p>Practise hiragana and katakana with spaced repetition. Each character card asks you to read the kana and gives you space to practise writing it; example words help connect it to vocabulary.</p></article></div></section>
 <section id="download" class="download">
 <h2>Download Psitta</h2>
-<p class="download-intro">Version 0.2.0 · Free and open source. No account required.<br>Choose your platform to download the installation file.</p>
+<p class="download-intro">Version 0.3.0 · Free and open source. No account required.<br>Choose your platform to download the installation file.</p>
 <div class="grid">
 <article class="platform">
 <h3>Windows</h3><p class="compatibility">64-bit · EXE installer</p>
-<a class="button" href="https://github.com/Antoine-Lagache/psitta/releases/download/v0.2.0/Psitta-0.2.0-windows-x64-setup.exe">Download for Windows</a>
+<a class="button" href="https://github.com/Antoine-Lagache/psitta/releases/download/v0.3.0/Psitta-0.3.0-windows-x64-setup.exe">Download for Windows</a>
 <details><summary>Installation instructions</summary><p>Open the downloaded installer. <strong>Psitta is not digitally signed yet</strong>, so Windows may display a warning; antivirus software may also block it. A warning alone does not establish that a file is malicious. Check the alert before proceeding.</p></details>
 </article>
 <article class="platform">
 <h3>Linux</h3><p class="compatibility">DEB · 64-bit (amd64)</p>
-<a class="button" href="https://github.com/Antoine-Lagache/psitta/releases/download/v0.2.0/psitta_0.2.0-4_amd64.deb">Download for Linux</a>
+<a class="button" href="https://github.com/Antoine-Lagache/psitta/releases/download/v0.3.0/psitta_0.3.0-5_amd64.deb">Download for Linux</a>
 <p class="platform-note">Tested on Ubuntu 24.04</p>
 <details><summary>Installation instructions</summary><p>Open the downloaded .deb with your software installer and select Install. Availability of a graphical installer depends on your distribution.</p></details>
 </article>
 <article class="platform">
 <h3>Android</h3><p class="compatibility">APK · Direct installation</p>
-<a class="button" href="https://github.com/Antoine-Lagache/psitta/releases/download/v0.2.0/Psitta-android.apk">Download for Android</a>
+<a class="button" href="https://github.com/Antoine-Lagache/psitta/releases/download/v0.3.0/Psitta-android.apk">Download for Android</a>
 <details><summary>Installation instructions</summary><p>Open the downloaded APK. If requested, allow installation from the browser or file manager you are using.</p></details>
 </article>
 </div>
-<p class="release-links"><a href="release-notes.html">Release notes →</a> · <a href="https://github.com/Antoine-Lagache/psitta/releases/tag/v0.2.0">Portable versions and checksums ↗</a></p>
+<p class="release-links"><a href="release-notes.html">Release notes →</a> · <a href="https://github.com/Antoine-Lagache/psitta/releases/tag/v0.3.0">Portable versions and checksums ↗</a></p>
 <p class="release-links"><strong>macOS and iOS:</strong> experimental builds only, not signed or tested on devices. No ready-to-install downloads are available for these platforms yet.</p>
-<div class="note"><strong>About this version</strong><br>Your progress is saved on your device. Settings includes full database backup and restore; cloud sync is not available. Updates are installed manually. The Japanese exercises include readings and English translations, but no audio.</div>
+<div class="note"><strong>About this version</strong><br>Your progress is saved on your device. Settings includes full database backup and restore; cloud sync is not available. Updates are installed manually: make a backup before updating. The Japanese exercises include readings, English translations and synthetic Japanese audio.</div>
 </section>
-<section class="about"><div><div class="eyebrow">Built in the open</div><h2>A learning project,<br>in more ways than one.</h2><p>Psitta is developed by Antoine Lagache. Built with Flutter, it explores language learning alongside the design of a modular study engine and a documented spaced repetition model.</p><p>Version 0.2.0 adds hiragana and katakana practice, progress statistics, configurable themes and database backup and restore. Follow the <a href="release-notes.html">release notes</a> for the full change history.</p><a href="https://github.com/Antoine-Lagache/psitta">Explore the source code →</a></div><div><h3>Content with provenance</h3><p>Vocabulary draws on JMdict; sentences and their English translations come from Tatoeba. Source attribution is available in the app. Editorial choices and known limitations are documented.</p><p>Psitta is a vocabulary and sentence practice tool, intended to accompany other learning resources. The ordering and scheduling are design choices, not a claim of measured learning effectiveness.</p><a href="https://github.com/Antoine-Lagache/psitta/blob/main/docs/content/content_sources.md">Content sources &amp; licenses →</a></div></section>
+<section class="about"><div><div class="eyebrow">Built in the open</div><h2>A learning project,<br>in more ways than one.</h2><p>Psitta is developed by Antoine Lagache. Built with Flutter, it explores language learning alongside the design of a modular study engine and a documented spaced repetition model.</p><p>Version 0.3.0 adds Japanese audio to every exercise, session profiles and a configurable learning day start. Follow the <a href="release-notes.html">release notes</a> for the full change history.</p><a href="https://github.com/Antoine-Lagache/psitta">Explore the source code →</a></div><div><h3>Content with provenance</h3><p>Vocabulary draws on JMdict; sentences and their English translations come from Tatoeba. The audio is synthetic speech generated with AivisSpeech. Source attribution is available in the app. Editorial choices and known limitations are documented.</p><p>Psitta is a vocabulary and sentence practice tool, intended to accompany other learning resources. The ordering and scheduling are design choices, not a claim of measured learning effectiveness.</p><a href="https://github.com/Antoine-Lagache/psitta/blob/main/docs/content/content_sources.md">Content sources &amp; licenses →</a></div></section>
 </main><footer><span>Psitta · Made by Antoine Lagache</span><span><a href="https://github.com/Antoine-Lagache/psitta/issues">Report an issue</a> · <a href="https://github.com/Antoine-Lagache/psitta/releases">All releases</a> · <a href="https://github.com/Antoine-Lagache/psitta/blob/main/LICENSE">MIT licensed code</a></span></footer>
 </div>
 
+<script>
+// Plays the sample sentence; the button stays hidden without JavaScript.
+(() => {
+  const button = document.getElementById('listen');
+  const audio = document.getElementById('sample-audio');
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  });
+  audio.addEventListener('play', () => button.classList.add('playing'));
+  audio.addEventListener('ended', () => button.classList.remove('playing'));
+})();
+</script>
 </body></html>
